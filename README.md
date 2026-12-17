@@ -1,5 +1,20 @@
 # KHOS Rust
-Panel nativo en Rust (eframe/egui) para Logitech G733 y G502 X Plus.
+Panel nativo en Rust (eframe/egui) para controlar el hardware del PC en Linux: periféricos
+(ratón, auriculares, teclado), placa base, iluminación RGB y similares, en un solo programa.
+
+## Alcance
+| Área | Objetivo | Estado hoy |
+| --- | --- | --- |
+| Ratón Logitech G502 X Plus | DPI, batería, ajustes | Lectura de batería y DPI con Solaar |
+| Auriculares Logitech G733 | Batería, luces, aviso de batería baja | Con HeadsetControl y avisos de voz |
+| Teclado Newskill Serike V2 | Inventario y combinaciones Fn | Solo detección y ayuda; sin escribir en el teclado |
+| Placa base y RGB de la torre | Control de iluminación y ajustes avanzados | Detección del controlador RGB; el control usa un runtime de OpenRGB propio |
+| Macros | Macros propias y de la comunidad | Macros de escritorio ejecutadas desde el panel |
+
+Lo que no se haya verificado en hardware real se marca «Sin verificar» y nunca se simula.
+Khaos es un proyecto independiente: no gestiona temas ni dotfiles.
+
+Detalles técnicos del modelo actual (Logitech G733 y G502 X Plus):
 No usa Python, React, navegador, servidor web, ni conexiones de telemetría.
 Solo la búsqueda explícita de actualizaciones consulta repositorios de CachyOS.
 
