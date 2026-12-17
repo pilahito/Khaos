@@ -1,0 +1,6 @@
+target/
+khos-rust
+khos-rust.*
+rgb/runtime/
+rgb/.consulta.*
+*.bak

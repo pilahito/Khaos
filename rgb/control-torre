@@ -1,0 +1,62 @@
+#!/bin/bash
+set -euo pipefail
+app=/mnt/velocidad/Apps/KHOS-Rust/rgb
+error(){ printf '%s\n' "$*" >&2; exit 1; }
+[[ "$(findmnt -rn -o UUID --mountpoint /mnt/velocidad)" == "${KHOS_NVME_UUID:?define KHOS_NVME_UUID con el UUID del disco donde está KHOS}" ]] || error 'No encuentro el NVMe del controlador.'
+op=${1:-}
+[[ "$op" == prueba-aislamiento || "$op" == detectar || "$op" == color ]] || error 'Operación no admitida.'
+if [[ "$op" == color ]]; then
+ [[ $# == 2 && "$2" =~ ^[0-9A-Fa-f]{6}$ ]] || error 'Color no válido.'
+ if ps -u "$(id -u)" -o comm= | grep -i '^Fortnite' >/dev/null; then error 'Cierra Fortnite antes de cambiar el RGB.'; fi
+else
+ [[ $# == 1 ]] || error 'Argumentos no válidos.'
+fi
+umask 077
+export PATH=/usr/bin
+cfg=$(mktemp -d "$app/.consulta.XXXXXX")
+trap 'rm -rf -- "$cfg"' EXIT
+[[ -d /run/udev/data ]] || error 'udev no está disponible.'
+sandbox=(/usr/bin/bwrap --unshare-all --die-with-parent --clearenv
+ --setenv QT_QPA_PLATFORM offscreen --setenv HOME /estado --setenv LC_ALL C
+ --setenv PATH /usr/bin --setenv XDG_RUNTIME_DIR /estado/qt --setenv XDG_DATA_HOME /estado
+ --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib /lib64 --symlink usr/bin /bin
+ --proc /proc --dev /dev --ro-bind /sys /sys --ro-bind /run/udev/data /run/udev/data --tmpfs /tmp
+ --ro-bind "$app/runtime/usr/bin/openrgb" /launcher
+ --bind "$cfg" /estado --chdir /estado)
+mkdir -m 700 "$cfg/qt"
+if [[ "$op" == prueba-aislamiento ]]; then
+ /usr/bin/timeout 12s "${sandbox[@]}" -- /launcher --version
+ /usr/bin/timeout 12s "${sandbox[@]}" -- /usr/bin/bash -c 'test ! -e /dev/i2c-0 && test ! -e /dev/bus/usb && test -z "$(find /dev -maxdepth 1 -name "hidraw*" -print -quit)"'
+ exit 0
+fi
+matches=()
+for f in /sys/class/hidraw/hidraw*/device/uevent; do
+ if grep -qx 'HID_ID=0003:0000048D:00005702' "$f" 2>/dev/null; then
+   label="$(basename "$(dirname "$(dirname "$f")")")"
+   [[ "$label" =~ ^hidraw[0-9]+$ ]] || error 'Identificador HID inesperado.'
+   matches+=("/dev/$label")
+ fi
+done
+[[ ${#matches[@]} == 1 ]] || error 'No se encontró un único controlador ITE 048d:5702.'
+dev="${matches[0]}"
+[[ -c "$dev" && -r "$dev" && -w "$dev" ]] || error "Sin permiso temporal para el controlador RGB ITE en $dev."
+sandbox+=(--dev-bind "$dev" "$dev")
+invoke(){ /usr/bin/timeout 18s "${sandbox[@]}" -- /launcher --noautoconnect --config /estado "$@"; }
+if ! invoke --list-detailed >"$cfg/lista" 2>"$cfg/errores"; then error 'OpenRGB no pudo consultar el controlador aislado.'; fi
+index=$(/usr/bin/python3 - "$cfg/lista" "$dev" <<'PY'
+import re,sys
+data=open(sys.argv[1]).read()
+blocks=re.split(r'(?m)^\s*(\d+):[ \t]+',data)
+found=[]
+for i in range(1,len(blocks),2):
+    index, block=blocks[i:i+2]
+    if re.search(r'(?i)gigabyte|rgb fusion|ite',block) and sys.argv[2] in block and re.search(r'(?im)^\s*Modes\s*:[^\n]*\bDirect\b',block):
+        found.append(index)
+if len(found)==1 and len(blocks)==3:
+    print(found[0])
+PY
+)
+[[ "$index" =~ ^[0-9]+$ ]] || error 'No se confirmó un único controlador Gigabyte con modo Direct.'
+if [[ "$op" == detectar ]]; then echo 'Controlador ITE detectado en modo Direct; no se cambió el color.'; exit 0; fi
+if ! invoke --device "$index" --mode Direct --color "${2^^}" >"$cfg/aplicar" 2>"$cfg/errores"; then error 'OpenRGB no pudo enviar el color.'; fi
+echo 'Se envió el color al controlador. Comprueba las luces en la torre.'
