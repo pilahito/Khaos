@@ -90,7 +90,7 @@ impl Herramienta {
     }
 }
 
-const CATALOGO: [(&str, &str, &str, &str, &str, &str); 5] = [
+const CATALOGO: [(&str, &str, &str, &str, &str, &str); 9] = [
     (
         "OpenRGB",
         "/usr/bin/openrgb",
@@ -122,6 +122,38 @@ const CATALOGO: [(&str, &str, &str, &str, &str, &str); 5] = [
         "sudo pacman -S solaar",
         "sudo apt install solaar",
         "sudo dnf install solaar",
+    ),
+    (
+        "OpenRazer",
+        "/usr/bin/openrazer-daemon",
+        "controla ratones, teclados y luces Razer en Linux (DPI, RGB y ajustes que el dispositivo declare).",
+        "sudo pacman -S openrazer-daemon",
+        "sudo apt install openrazer-daemon",
+        "sudo dnf install openrazer-daemon",
+    ),
+    (
+        "ckb-next",
+        "/usr/bin/ckb-next-daemon",
+        "controla teclados, ratones y RGB Corsair en Linux.",
+        "sudo pacman -S ckb-next",
+        "sudo apt install ckb-next",
+        "sudo dnf install ckb-next",
+    ),
+    (
+        "liquidctl",
+        "/usr/bin/liquidctl",
+        "controla refrigeración líquida, ventiladores y luces de controladores compatibles.",
+        "sudo pacman -S liquidctl",
+        "sudo apt install liquidctl",
+        "sudo dnf install liquidctl",
+    ),
+    (
+        "BlueZ (bluetoothctl)",
+        "/usr/bin/bluetoothctl",
+        "detecta dispositivos Bluetooth emparejados y conectados con su nombre real, en solo lectura.",
+        "sudo pacman -S bluez-utils",
+        "sudo apt install bluez",
+        "sudo dnf install bluez",
     ),
     (
         "espeak-ng",
@@ -440,6 +472,99 @@ pub fn inventario_usb(dir: &Path) -> Vec<Detectado> {
     salida
 }
 
+/// `bluetoothctl devices`: líneas «Device AA:BB:… Nombre real».
+/// Solo lectura: listar lo emparejado/conocido, nunca emparejar.
+pub fn analizar_bluetoothctl_dispositivos(texto: &str) -> Vec<(String, String)> {
+    texto
+        .lines()
+        .filter_map(|linea| {
+            let resto = linea.trim().strip_prefix("Device ")?;
+            let (mac, nombre) = resto.split_once(' ')?;
+            let mac = mac.trim();
+            let nombre = nombre.trim();
+            let mac_valida = mac.len() == 17
+                && mac.bytes().enumerate().all(|(i, b)| {
+                    if i % 3 == 2 { b == b':' } else { b.is_ascii_hexdigit() }
+                });
+            if !mac_valida || nombre.is_empty() {
+                return None;
+            }
+            Some((mac.to_string(), nombre.chars().take(120).collect()))
+        })
+        .take(32)
+        .collect()
+}
+
+/// `bluetoothctl info <MAC>`: nombre, icono (tipo), conectado o solo
+/// emparejado y batería si BlueZ la expone. Sin datos inventados.
+pub fn analizar_bluetoothctl_info(mac: &str, nombre_listado: &str, texto: &str) -> Detectado {
+    let campo = |clave: &str| {
+        texto.lines().find_map(|l| {
+            l.trim().strip_prefix(clave).map(|v| v.trim().to_string())
+        })
+    };
+    let nombre = campo("Name:")
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| nombre_listado.to_string());
+    let icono = campo("Icon:").unwrap_or_default().to_ascii_lowercase();
+    let tipo = if icono.contains("mouse") {
+        Tipo::Raton
+    } else if icono.contains("keyboard") {
+        Tipo::Teclado
+    } else if icono.contains("headset") || icono.contains("headphone") || icono.contains("audio") {
+        Tipo::Auriculares
+    } else {
+        Tipo::Otro
+    };
+    let conectado = campo("Connected:").is_some_and(|v| v.eq_ignore_ascii_case("yes"));
+    let bateria = campo("Battery Percentage:")
+        .and_then(|v| {
+            // «0x55 (85)» o «85».
+            v.split('(').nth(1)
+                .and_then(|r| r.trim_end_matches(')').trim().parse::<u64>().ok())
+                .or_else(|| v.parse::<u64>().ok())
+        })
+        .filter(|n| *n <= 100);
+    let mut capacidades = vec![if conectado {
+        "Bluetooth conectado".to_string()
+    } else {
+        "Bluetooth emparejado (no conectado)".to_string()
+    }];
+    if bateria.is_some() {
+        capacidades.push("Batería leída por BlueZ".into());
+    }
+    Detectado {
+        nombre: nombre.chars().take(120).collect(),
+        tipo,
+        via: "Bluetooth (BlueZ)".into(),
+        capacidades,
+        bateria,
+        detalle: format!(
+            "Bluetooth {mac} · {}. Detección en solo lectura: Khaos no empareja ni conecta nada automáticamente.",
+            if conectado { "conectado" } else { "emparejado, no conectado" }
+        ),
+        id: mac.to_string(),
+        indice_openrgb: None,
+        modos: Vec::new(),
+        zonas: Vec::new(),
+    }
+}
+
+/// Busca dispositivos Bluetooth con BlueZ en solo lectura. Sin
+/// adaptador o sin respuesta: error honesto «Sin lectura».
+pub fn detectar_bluetooth() -> Result<Vec<Detectado>, String> {
+    let listado = ejecutar("/usr/bin/bluetoothctl", &["devices"], "8s")
+        .map_err(|_| "Bluetooth: «Sin lectura» (BlueZ/bluetoothctl no disponible o sin adaptador).".to_string())?;
+    let conocidos = analizar_bluetoothctl_dispositivos(&listado);
+    let mut salida = Vec::new();
+    for (mac, nombre) in conocidos.into_iter().take(16) {
+        // info es solo lectura; si falla, se lista con lo conocido.
+        let info = ejecutar("/usr/bin/bluetoothctl", &["info", &mac], "8s").unwrap_or_default();
+        salida.push(analizar_bluetoothctl_info(&mac, &nombre, &info));
+    }
+    Ok(salida)
+}
+
 fn fusionar(inventario: &mut Inventario, nuevos: Vec<Detectado>) {
     for d in nuevos {
         let repetido = inventario
@@ -483,6 +608,10 @@ pub fn detectar_todo() -> Inventario {
         &mut inventario,
         inventario_usb(Path::new("/sys/bus/usb/devices")),
     );
+    match detectar_bluetooth() {
+        Ok(bluetooth) => fusionar(&mut inventario, bluetooth),
+        Err(e) => inventario.avisos.push(e),
+    }
     inventario
 }
 
@@ -719,11 +848,32 @@ mod tests {
     }
 
     #[test]
+    fn bluetooth_solo_lectura_con_nombre_real() {
+        let listado = "Device AA:BB:CC:DD:EE:FF Logitech G733\nDevice 11:22:33:44:55:66 Teclado BT\nlinea rara\n";
+        let conocidos = analizar_bluetoothctl_dispositivos(listado);
+        assert_eq!(conocidos.len(), 2);
+        assert_eq!(conocidos[0].1, "Logitech G733");
+        let info = "Device AA:BB:CC:DD:EE:FF (public)\n\tName: Logitech G733\n\tIcon: audio-headset\n\tPaired: yes\n\tConnected: yes\n\tBattery Percentage: 0x4e (78)\n";
+        let d = analizar_bluetoothctl_info(&conocidos[0].0, &conocidos[0].1, info);
+        assert_eq!(d.nombre, "Logitech G733");
+        assert_eq!(d.tipo, Tipo::Auriculares);
+        assert_eq!(d.bateria, Some(78));
+        assert!(d.capacidades[0].contains("conectado"));
+        assert!(d.detalle.contains("no empareja"));
+        // Emparejado sin conectar y sin batería: honesto.
+        let d2 = analizar_bluetoothctl_info(&conocidos[1].0, &conocidos[1].1,
+            "\tIcon: input-keyboard\n\tConnected: no\n");
+        assert_eq!(d2.tipo, Tipo::Teclado);
+        assert_eq!(d2.bateria, None);
+        assert!(d2.capacidades[0].contains("no conectado"));
+    }
+
+    #[test]
     fn degradacion_sin_herramientas() {
         let vacio = std::env::temp_dir().join(format!("khaos-sin-tools-{}", std::process::id()));
         fs::create_dir_all(&vacio).unwrap();
         let herramientas = herramientas_en(&vacio);
-        assert_eq!(herramientas.len(), 5);
+        assert_eq!(herramientas.len(), 9);
         assert!(herramientas.iter().all(|h| !h.instalada));
         let aviso = herramientas[0].aviso_falta();
         assert!(aviso.contains("OpenRGB no está instalado"));
@@ -735,7 +885,7 @@ mod tests {
             herramientas,
             avisos: Vec::new(),
         };
-        assert_eq!(inventario.faltantes().len(), 5);
+        assert_eq!(inventario.faltantes().len(), 9);
         assert!(!inventario.pasos_sin_hardware().is_empty());
         fs::remove_dir_all(vacio).unwrap();
     }

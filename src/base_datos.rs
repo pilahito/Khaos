@@ -28,7 +28,7 @@ use std::{
 };
 
 pub const FORMATO: &str = "khaos-dispositivos";
-pub const VERSION: u64 = 1;
+pub const VERSION: u64 = 2;
 const LIMITE: usize = 512 * 1024;
 const INCRUSTADA: &str = include_str!("../datos/dispositivos.json");
 
@@ -41,6 +41,8 @@ pub enum Capacidad {
     MemoriaIntegrada,
     Rgb,
     Bateria,
+    RetornoMicrofono,
+    Ecualizador,
 }
 
 impl Capacidad {
@@ -53,6 +55,8 @@ impl Capacidad {
             Self::MemoriaIntegrada => "memoria_integrada",
             Self::Rgb => "rgb",
             Self::Bateria => "bateria",
+            Self::RetornoMicrofono => "retorno_microfono",
+            Self::Ecualizador => "ecualizador",
         }
     }
 
@@ -65,6 +69,8 @@ impl Capacidad {
             Self::MemoriaIntegrada => "Memoria integrada (perfiles onboard)",
             Self::Rgb => "Iluminación RGB y efectos",
             Self::Bateria => "Batería",
+            Self::RetornoMicrofono => "Retorno de micrófono",
+            Self::Ecualizador => "Ecualizador",
         }
     }
 
@@ -77,6 +83,8 @@ impl Capacidad {
             Self::MemoriaIntegrada,
             Self::Rgb,
             Self::Bateria,
+            Self::RetornoMicrofono,
+            Self::Ecualizador,
         ]
         .into_iter()
         .find(|c| c.id() == id)
@@ -166,7 +174,7 @@ pub fn analizar(texto_json: &str) -> Result<Vec<Entrada>, String> {
     if v.get("formato").and_then(Value::as_str) != Some(FORMATO) {
         return Err("Formato de base de datos no reconocido".into());
     }
-    if v.get("version").and_then(Value::as_u64) != Some(VERSION) {
+    if !matches!(v.get("version").and_then(Value::as_u64), Some(1) | Some(VERSION)) {
         return Err("Versión de base de datos no soportada por este Khaos".into());
     }
     let lista = v

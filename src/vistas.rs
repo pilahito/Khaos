@@ -13,7 +13,7 @@ use eframe::egui::{
 use std::collections::HashMap;
 use std::path::Path;
 
-pub const ANCHO: u32 = 1280;
+pub const ANCHO: u32 = 1600;
 pub const ALTO: u32 = 900;
 
 struct Textura {
@@ -62,9 +62,12 @@ fn triangulo(
             let ty = (((u * a.uv.y + v * b.uv.y + w * c.uv.y) * textura.alto as f32) as usize)
                 .min(textura.alto - 1);
             let t = textura.pixeles[ty * textura.ancho + tx];
-            // Color de vértice y textura vienen premultiplicados (sRGBA).
-            let alfa = (u * ca[3] as f32 + v * cb[3] as f32 + w * cc[3] as f32) * t[3] as f32
-                / (255.0 * 255.0);
+            // El color de vértice viene sin premultiplicar y la
+            // textura premultiplicada: hay que aplicar el alfa del
+            // vértice al frente o todo relleno translúcido (brillo
+            // alfa 26, halos, chips) saldría sólido en la vista.
+            let alfa_vertice = u * ca[3] as f32 + v * cb[3] as f32 + w * cc[3] as f32;
+            let alfa = alfa_vertice * t[3] as f32 / (255.0 * 255.0);
             if alfa <= 0.0 {
                 continue;
             }
@@ -72,7 +75,7 @@ fn triangulo(
             let fondo = lienzo[indice];
             for canal in 0..3 {
                 let vertice = u * ca[canal] as f32 + v * cb[canal] as f32 + w * cc[canal] as f32;
-                let frente = vertice * t[canal] as f32 / 255.0;
+                let frente = vertice * t[canal] as f32 / 255.0 * alfa_vertice / 255.0;
                 let mezclado = frente + fondo[canal] as f32 * (1.0 - alfa);
                 lienzo[indice][canal] = mezclado.clamp(0.0, 255.0) as u8;
             }

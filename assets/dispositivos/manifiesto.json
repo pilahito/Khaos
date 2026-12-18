@@ -1,0 +1,88 @@
+{
+  "formato": "khaos-imagenes-dispositivos",
+  "version": 1,
+  "nota": "Solo imágenes del modelo exacto con licencia que permite redistribuir (Wikimedia Commons CC0/CC BY/CC BY-SA), con autor, fuente y licencia. Todas redimensionadas a máx. 800 px. Sin imagen libre verificada: silueta neón y «Sin imagen del modelo», nunca la foto de otro modelo. Sin imagen libre exacta encontrada (2026-12-18): Newskill Serike V2, Gigabyte B760 GAMING X DDR4, Logitech G915/G815, Razer DeathAdder V2/V3, SteelSeries Arctis 7, Corsair K70, HyperX Cloud II, Glorious Model O, Roccat Kone Pro, Cooler Master MM710.",
+  "imagenes": [
+    {
+      "modelo": "Logitech G502 X PLUS",
+      "fichero": "logitech-g502-x-plus.jpg",
+      "autor": "Stan Lee",
+      "fuente": "https://commons.wikimedia.org/wiki/File:2026_G502_X_PLUS_(side_view).jpg",
+      "licencia": "CC BY-SA 4.0",
+      "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "nota": "Variante blanca con acentos menta, vista lateral; fuente en Commons: Provided by Logitech. Redimensionada."
+    },
+    {
+      "modelo": "Logitech G733",
+      "fichero": "logitech-g733.jpg",
+      "autor": "Solomon203",
+      "fuente": "https://commons.wikimedia.org/wiki/File:Logitech_G733_and_Twitch_Headphone_Stand_at_K7_Entertainment_live_studio_20251004.jpg",
+      "licencia": "CC BY-SA 4.0",
+      "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "nota": "Foto en un estudio con soporte; redimensionada."
+    },
+    {
+      "modelo": "Logitech G502 HERO",
+      "fichero": "logitech-g502-hero.jpg",
+      "autor": "Spiileer",
+      "fuente": "https://commons.wikimedia.org/wiki/File:G502_Hero.jpg",
+      "licencia": "CC0 1.0",
+      "licencia_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "nota": "Redimensionada."
+    },
+    {
+      "modelo": "Keychron K8",
+      "fichero": "keychron-k8.jpg",
+      "autor": "Triple-green",
+      "fuente": "https://commons.wikimedia.org/wiki/File:Keychron_K8_Non-Backlight_Wireless_Mechanical_Keyboard_-_52766711146_(cropped).jpg",
+      "licencia": "CC BY 2.0",
+      "licencia_url": "https://creativecommons.org/licenses/by/2.0",
+      "nota": "Variante Non-Backlight Wireless; no asignar a K8 Pro/HE. Redimensionada."
+    },
+    {
+      "modelo": "Logitech MX Master 3S",
+      "fichero": "logitech-mx-master-3s.jpg",
+      "autor": "Hayden Schiff",
+      "fuente": "https://commons.wikimedia.org/wiki/File:Logitech_MX_Master_3S_HS01.jpg",
+      "licencia": "CC BY 4.0",
+      "licencia_url": "https://creativecommons.org/licenses/by/4.0",
+      "nota": "Redimensionada."
+    },
+    {
+      "modelo": "Logitech G305",
+      "fichero": "logitech-g305.jpg",
+      "autor": "Julien Sinan",
+      "fuente": "https://commons.wikimedia.org/wiki/File:Une_souris_Logitech_G305..jpg",
+      "licencia": "CC BY-SA 4.0",
+      "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "nota": "No es G305 X SUPERLIGHT. Redimensionada."
+    },
+    {
+      "modelo": "Logitech G903 LIGHTSPEED",
+      "fichero": "logitech-g903.jpg",
+      "autor": "Jacek Halicki",
+      "fuente": "https://commons.wikimedia.org/wiki/File:2023_Mysz_komputerowa_Logitech_G903_Lightspeed.jpg",
+      "licencia": "CC BY-SA 4.0",
+      "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "nota": "Redimensionada."
+    },
+    {
+      "modelo": "Razer BlackWidow Ultimate 2014",
+      "fichero": "razer-blackwidow-ultimate-2014.jpg",
+      "autor": "osman.gucel",
+      "fuente": "https://commons.wikimedia.org/wiki/File:Razer_BlackWidow_Ultimate_2014_Elite_Mechanical_Gaming_Keyboard.jpg",
+      "licencia": "CC BY 2.0",
+      "licencia_url": "https://creativecommons.org/licenses/by/2.0",
+      "nota": "Variante exacta Ultimate 2014; no asignar a otros BlackWidow. Redimensionada."
+    },
+    {
+      "modelo": "Microsoft Xbox Wireless Controller Series X|S",
+      "fichero": "microsoft-xbox-wireless-controller-series-xs.jpg",
+      "autor": "uKER",
+      "fuente": "https://commons.wikimedia.org/wiki/File:Xbox_Series_Controller_Carbon_Black.jpg",
+      "licencia": "CC BY-SA 4.0",
+      "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "nota": "Generación Series X|S Carbon Black; no asignar a Xbox One/360. Redimensionada."
+    }
+  ]
+}

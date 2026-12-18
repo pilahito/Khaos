@@ -766,6 +766,13 @@ pub fn zonas_placa() -> Result<Vec<String>, String> {
 /// Apaga las luces de los dispositivos indicados. Solo se llama si el
 /// usuario activó «apagar al cerrar»; los fallos se ignoran a propósito
 /// porque la ventana ya se está cerrando.
+/// Apaga todas las luces de una vez: todo lo que OpenRGB detecte
+/// más la placa, con respuesta por dispositivo. Quien no responda
+/// queda marcado; no se finge un apagado global.
+pub fn apagar_todos() -> Vec<(String, Result<String, String>)> {
+    sincronizar_todos(&Ajuste { efecto: Efecto::Apagado, ..Ajuste::default() })
+}
+
 pub fn apagar(dispositivos: &[Dispositivo]) {
     let ajuste = Ajuste {
         efecto: Efecto::Apagado,
