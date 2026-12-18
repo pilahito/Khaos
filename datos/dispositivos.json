@@ -1,37 +1,2164 @@
 {
   "formato": "khaos-dispositivos",
   "version": 1,
-  "nota": "Catálogo público de Khaos. Solo se incluyen VID:PID conocidos públicamente; donde no consta, vid_pid es null y el dato va marcado «Sin verificar». Las capacidades con estado sin_verificar no están probadas en hardware real por Khaos.",
+  "nota": "Catálogo público de Khaos (biblioteca amplia). Solo se incluyen VID:PID conocidos públicamente; donde no consta, vid_pid es null y el dato va marcado «Sin verificar». Las vías y capacidades proceden de las listas públicas de libratbag, OpenRGB, HeadsetControl y Solaar; las capacidades con estado sin_verificar no están probadas en hardware real por Khaos.",
   "dispositivos": [
-    {"nombre":"G502 HERO","marca":"Logitech","tipo":"raton","vid_pid":"046d:c08b","vias":["libratbag","OpenRGB","Solaar/HID++"],"capacidades":[{"id":"dpi","estado":"conocido"},{"id":"frecuencia","estado":"conocido"},{"id":"macros_botones","estado":"conocido"},{"id":"memoria_integrada","estado":"conocido"},{"id":"rgb","estado":"conocido"}],"notas":"Perfiles onboard en la memoria del ratón: viajan con él sin G HUB, que no tiene versión para Linux. En Khaos se leen/escriben vía libratbag con doble confirmación; la vía HID++ 0x8100 queda «Sin verificar»."},
-    {"nombre":"G502 X PLUS","marca":"Logitech","tipo":"raton","vid_pid":"046d:c095","vias":["libratbag","OpenRGB","Solaar/HID++"],"capacidades":[{"id":"dpi","estado":"conocido"},{"id":"frecuencia","estado":"sin_verificar"},{"id":"macros_botones","estado":"sin_verificar"},{"id":"memoria_integrada","estado":"sin_verificar"},{"id":"rgb","estado":"sin_verificar"},{"id":"bateria","estado":"conocido"}],"notas":"Soporte libratbag incompleto: puede necesitar cable. Memoria onboard «Sin verificar» hasta probarla en hardware real."},
-    {"nombre":"G502 LIGHTSPEED","marca":"Logitech","tipo":"raton","vid_pid":null,"vias":["libratbag","OpenRGB","Solaar/HID++"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"macros_botones","estado":"sin_verificar"},{"id":"memoria_integrada","estado":"sin_verificar"},{"id":"rgb","estado":"sin_verificar"},{"id":"bateria","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo. Perfiles onboard conocidos en el modelo, escritura desde Linux «Sin verificar»."},
-    {"nombre":"G Pro X Superlight","marca":"Logitech","tipo":"raton","vid_pid":null,"vias":["libratbag","Solaar/HID++"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"frecuencia","estado":"sin_verificar"},{"id":"bateria","estado":"sin_verificar"}],"notas":"Sin RGB. VID:PID sin verificar en este catálogo."},
-    {"nombre":"G733","marca":"Logitech","tipo":"auriculares","vid_pid":"046d:0afe","vias":["HeadsetControl","OpenRGB"],"capacidades":[{"id":"bateria","estado":"conocido"},{"id":"rgb","estado":"sin_verificar"}],"notas":"Sin botones para macros. Luces encender/apagar vía HeadsetControl; efectos por OpenRGB «Sin verificar»."},
-    {"nombre":"G915","marca":"Logitech","tipo":"teclado","vid_pid":null,"vias":["OpenRGB","Solaar/HID++","evdev"],"capacidades":[{"id":"rgb","estado":"sin_verificar"},{"id":"bateria","estado":"sin_verificar"},{"id":"macros_teclas","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"MX Master 3S","marca":"Logitech","tipo":"raton","vid_pid":null,"vias":["Solaar/HID++","libratbag"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"bateria","estado":"sin_verificar"}],"notas":"Ratón de oficina; sin RGB. VID:PID sin verificar en este catálogo."},
-    {"nombre":"DeathAdder V3","marca":"Razer","tipo":"raton","vid_pid":null,"vias":["OpenRGB","evdev"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"frecuencia","estado":"sin_verificar"},{"id":"memoria_integrada","estado":"sin_verificar"}],"notas":"OpenRGB/OpenRazer conocen la familia DeathAdder; este modelo concreto y su memoria onboard, «Sin verificar» en Khaos."},
-    {"nombre":"Viper V3 Pro","marca":"Razer","tipo":"raton","vid_pid":null,"vias":["OpenRGB","evdev"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"bateria","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"Basilisk V3","marca":"Razer","tipo":"raton","vid_pid":null,"vias":["OpenRGB","libratbag"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"rgb","estado":"sin_verificar"},{"id":"macros_botones","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"BlackWidow V4","marca":"Razer","tipo":"teclado","vid_pid":null,"vias":["OpenRGB","evdev"],"capacidades":[{"id":"rgb","estado":"sin_verificar"},{"id":"macros_teclas","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"Arctis 7","marca":"SteelSeries","tipo":"auriculares","vid_pid":null,"vias":["HeadsetControl"],"capacidades":[{"id":"bateria","estado":"conocido"}],"notas":"Familia Arctis soportada por HeadsetControl; VID:PID sin verificar en este catálogo."},
-    {"nombre":"Rival 3","marca":"SteelSeries","tipo":"raton","vid_pid":null,"vias":["libratbag","OpenRGB"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"rgb","estado":"sin_verificar"},{"id":"macros_botones","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"Apex Pro","marca":"SteelSeries","tipo":"teclado","vid_pid":null,"vias":["OpenRGB","evdev"],"capacidades":[{"id":"rgb","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"K70 RGB","marca":"Corsair","tipo":"teclado","vid_pid":null,"vias":["OpenRGB","evdev"],"capacidades":[{"id":"rgb","estado":"conocido"},{"id":"macros_teclas","estado":"sin_verificar"}],"notas":"Familia K70 en la lista pública de OpenRGB; modelo exacto «Sin verificar»."},
-    {"nombre":"Harpoon RGB","marca":"Corsair","tipo":"raton","vid_pid":null,"vias":["OpenRGB","libratbag"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"rgb","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"Void RGB Elite","marca":"Corsair","tipo":"auriculares","vid_pid":null,"vias":["HeadsetControl","OpenRGB"],"capacidades":[{"id":"bateria","estado":"sin_verificar"},{"id":"rgb","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"Cloud II","marca":"HyperX","tipo":"auriculares","vid_pid":null,"vias":["HeadsetControl"],"capacidades":[{"id":"bateria","estado":"sin_verificar"}],"notas":"Con cable: batería no aplica en la versión cableada; «Sin verificar»."},
-    {"nombre":"Pulsefire Haste","marca":"HyperX","tipo":"raton","vid_pid":null,"vias":["OpenRGB","evdev"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"rgb","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"ROG Gladius III","marca":"ASUS","tipo":"raton","vid_pid":null,"vias":["OpenRGB","evdev"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"rgb","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"Aura Sync (placa base)","marca":"ASUS","tipo":"placa","vid_pid":null,"vias":["OpenRGB"],"capacidades":[{"id":"rgb","estado":"conocido"}],"notas":"Controladores Aura en la lista pública de OpenRGB; zonas según modelo, «Sin verificar» en Khaos."},
-    {"nombre":"Mystic Light (placa base)","marca":"MSI","tipo":"placa","vid_pid":null,"vias":["OpenRGB"],"capacidades":[{"id":"rgb","estado":"conocido"}],"notas":"Controladores Mystic Light en la lista pública de OpenRGB; zonas según modelo."},
-    {"nombre":"RGB Fusion 2.0 (placa base)","marca":"Gigabyte","tipo":"placa","vid_pid":"048d:5702","vias":["OpenRGB"],"capacidades":[{"id":"rgb","estado":"conocido"}],"notas":"Controlador ITE 048d:5702: color fijo confirmado por el helper aislado de Khaos; efectos y zonas «Sin verificar»."},
-    {"nombre":"Serike V2","marca":"Newskill","tipo":"teclado","vid_pid":"05ac:024f","vias":["evdev","OpenRGB"],"capacidades":[{"id":"rgb","estado":"sin_verificar"},{"id":"macros_teclas","estado":"conocido"}],"notas":"Sin protocolo RGB documentado: colores con Fn del propio teclado; macros por combinación de teclas desde Khaos. Grabación dentro del teclado «Sin verificar»."},
-    {"nombre":"K8","marca":"Keychron","tipo":"teclado","vid_pid":null,"vias":["evdev","OpenRGB"],"capacidades":[{"id":"rgb","estado":"sin_verificar"},{"id":"bateria","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"Model O","marca":"Glorious","tipo":"raton","vid_pid":null,"vias":["OpenRGB","evdev"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"rgb","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"Kone Pro","marca":"Roccat","tipo":"raton","vid_pid":null,"vias":["libratbag","OpenRGB"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"rgb","estado":"sin_verificar"},{"id":"macros_botones","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"MM710","marca":"Cooler Master","tipo":"raton","vid_pid":null,"vias":["OpenRGB","evdev"],"capacidades":[{"id":"dpi","estado":"sin_verificar"},{"id":"rgb","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"G Pro X (auriculares)","marca":"Logitech","tipo":"auriculares","vid_pid":null,"vias":["HeadsetControl"],"capacidades":[{"id":"bateria","estado":"sin_verificar"}],"notas":"VID:PID sin verificar en este catálogo."},
-    {"nombre":"Xbox Wireless Controller","marca":"Microsoft","tipo":"otro","vid_pid":null,"vias":["evdev"],"capacidades":[{"id":"bateria","estado":"sin_verificar"}],"notas":"Mando: inventario evdev; sin control RGB/macros en Khaos. VID:PID sin verificar en este catálogo."}
+    {
+      "nombre": "G502 HERO",
+      "marca": "Logitech",
+      "tipo": "raton",
+      "vid_pid": "046d:c08b",
+      "vias": [
+        "libratbag",
+        "OpenRGB",
+        "Solaar/HID++"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "conocido"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "conocido"
+        },
+        {
+          "id": "memoria_integrada",
+          "estado": "conocido"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Perfiles onboard en la memoria del ratón: viajan con él sin G HUB, que no tiene versión para Linux. En Khaos se leen/escriben vía libratbag con doble confirmación; la vía HID++ 0x8100 queda «Sin verificar»."
+    },
+    {
+      "nombre": "G502 X PLUS",
+      "marca": "Logitech",
+      "tipo": "raton",
+      "vid_pid": "046d:c095",
+      "vias": [
+        "libratbag",
+        "OpenRGB",
+        "Solaar/HID++"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "conocido"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "memoria_integrada",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Soporte libratbag incompleto: puede necesitar cable. Memoria onboard «Sin verificar» hasta probarla en hardware real."
+    },
+    {
+      "nombre": "G502 LIGHTSPEED",
+      "marca": "Logitech",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "libratbag",
+        "OpenRGB",
+        "Solaar/HID++"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "memoria_integrada",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo. Perfiles onboard conocidos en el modelo, escritura desde Linux «Sin verificar»."
+    },
+    {
+      "nombre": "G Pro X Superlight",
+      "marca": "Logitech",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "libratbag",
+        "Solaar/HID++"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Sin RGB. VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "G733",
+      "marca": "Logitech",
+      "tipo": "auriculares",
+      "vid_pid": "046d:0afe",
+      "vias": [
+        "HeadsetControl",
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "conocido"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Sin botones para macros. Luces encender/apagar vía HeadsetControl; efectos por OpenRGB «Sin verificar»."
+    },
+    {
+      "nombre": "G915",
+      "marca": "Logitech",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "Solaar/HID++",
+        "evdev"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "MX Master 3S",
+      "marca": "Logitech",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "Solaar/HID++",
+        "libratbag"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Ratón de oficina; sin RGB. VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "DeathAdder V3",
+      "marca": "Razer",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "evdev"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "memoria_integrada",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "OpenRGB/OpenRazer conocen la familia DeathAdder; este modelo concreto y su memoria onboard, «Sin verificar» en Khaos."
+    },
+    {
+      "nombre": "Viper V3 Pro",
+      "marca": "Razer",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "evdev"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "Basilisk V3",
+      "marca": "Razer",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "libratbag"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "BlackWidow V4",
+      "marca": "Razer",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "evdev"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "Arctis 7",
+      "marca": "SteelSeries",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "HeadsetControl"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Familia Arctis soportada por HeadsetControl; VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "Rival 3",
+      "marca": "SteelSeries",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "libratbag",
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "Apex Pro",
+      "marca": "SteelSeries",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "evdev"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "K70 RGB",
+      "marca": "Corsair",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "evdev"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Familia K70 en la lista pública de OpenRGB; modelo exacto «Sin verificar»."
+    },
+    {
+      "nombre": "Harpoon RGB",
+      "marca": "Corsair",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "libratbag"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "Void RGB Elite",
+      "marca": "Corsair",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "HeadsetControl",
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "Cloud II",
+      "marca": "HyperX",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "HeadsetControl"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Con cable: batería no aplica en la versión cableada; «Sin verificar»."
+    },
+    {
+      "nombre": "Pulsefire Haste",
+      "marca": "HyperX",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "evdev"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "ROG Gladius III",
+      "marca": "ASUS",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "evdev"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "Aura Sync (placa base)",
+      "marca": "ASUS",
+      "tipo": "placa",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Controladores Aura en la lista pública de OpenRGB; zonas según modelo, «Sin verificar» en Khaos."
+    },
+    {
+      "nombre": "Mystic Light (placa base)",
+      "marca": "MSI",
+      "tipo": "placa",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Controladores Mystic Light en la lista pública de OpenRGB; zonas según modelo."
+    },
+    {
+      "nombre": "RGB Fusion 2.0 (placa base)",
+      "marca": "Gigabyte",
+      "tipo": "placa",
+      "vid_pid": "048d:5702",
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Controlador ITE 048d:5702: color fijo confirmado por el helper aislado de Khaos; efectos y zonas «Sin verificar»."
+    },
+    {
+      "nombre": "Serike V2",
+      "marca": "Newskill",
+      "tipo": "teclado",
+      "vid_pid": "05ac:024f",
+      "vias": [
+        "evdev",
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Sin protocolo RGB documentado: colores con Fn del propio teclado; macros por combinación de teclas desde Khaos. Grabación dentro del teclado «Sin verificar»."
+    },
+    {
+      "nombre": "K8",
+      "marca": "Keychron",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "evdev",
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "Model O",
+      "marca": "Glorious",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "evdev"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "Kone Pro",
+      "marca": "Roccat",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "libratbag",
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "MM710",
+      "marca": "Cooler Master",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "evdev"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "G Pro X (auriculares)",
+      "marca": "Logitech",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "HeadsetControl"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "Xbox Wireless Controller",
+      "marca": "Microsoft",
+      "tipo": "otro",
+      "vid_pid": null,
+      "vias": [
+        "evdev"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Mando: inventario evdev; sin control RGB/macros en Khaos. VID:PID sin verificar en este catálogo."
+    },
+    {
+      "nombre": "G Pro Wireless",
+      "marca": "Logitech",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "libratbag",
+        "OpenRGB",
+        "Solaar/HID++"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "conocido"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "conocido"
+        },
+        {
+          "id": "memoria_integrada",
+          "estado": "conocido"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "G903",
+      "marca": "Logitech",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "libratbag",
+        "OpenRGB",
+        "Solaar/HID++"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "conocido"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "conocido"
+        },
+        {
+          "id": "memoria_integrada",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "G305",
+      "marca": "Logitech",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "libratbag",
+        "Solaar/HID++"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "conocido"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "conocido"
+        },
+        {
+          "id": "memoria_integrada",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Sin RGB."
+    },
+    {
+      "nombre": "G402 Hyperion Fury",
+      "marca": "Logitech",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "libratbag"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "conocido"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "conocido"
+        },
+        {
+          "id": "memoria_integrada",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "G815",
+      "marca": "Logitech",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "G513",
+      "marca": "Logitech",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "G Pro X Headset",
+      "marca": "Logitech",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "HeadsetControl"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Con cable en muchas versiones; batería solo si el modelo la informa."
+    },
+    {
+      "nombre": "G435",
+      "marca": "Logitech",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "HeadsetControl"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "DeathAdder V2",
+      "marca": "Razer",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "libratbag"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "conocido"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "memoria_integrada",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "DeathAdder V3 Pro",
+      "marca": "Razer",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Viper Ultimate",
+      "marca": "Razer",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "libratbag"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "conocido"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "memoria_integrada",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Viper V2 Pro",
+      "marca": "Razer",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "conocido"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Sin RGB."
+    },
+    {
+      "nombre": "Naga Pro",
+      "marca": "Razer",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Botones laterales intercambiables."
+    },
+    {
+      "nombre": "BlackWidow V3",
+      "marca": "Razer",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Huntsman Mini",
+      "marca": "Razer",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Formato 60 %."
+    },
+    {
+      "nombre": "Kraken V3",
+      "marca": "Razer",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "HeadsetControl"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Barracuda X",
+      "marca": "Razer",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "HeadsetControl"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Rival 600",
+      "marca": "SteelSeries",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "libratbag",
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "conocido"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "memoria_integrada",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Aerox 3",
+      "marca": "SteelSeries",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Apex 7",
+      "marca": "SteelSeries",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Arctis Nova Pro",
+      "marca": "SteelSeries",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "HeadsetControl",
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "conocido"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "K70 RGB MK.2",
+      "marca": "Corsair",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "K100 RGB",
+      "marca": "Corsair",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "K65 RGB Mini",
+      "marca": "Corsair",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "M65 RGB Ultra",
+      "marca": "Corsair",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Dark Core RGB Pro",
+      "marca": "Corsair",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "HS80 RGB",
+      "marca": "Corsair",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "HeadsetControl"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Pulsefire Surge",
+      "marca": "HyperX",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Alloy Origins",
+      "marca": "HyperX",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Alloy Elite 2",
+      "marca": "HyperX",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Cloud II Wireless",
+      "marca": "HyperX",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "HeadsetControl"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Cloud Alpha Wireless",
+      "marca": "HyperX",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "HeadsetControl"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "ROG Keris Wireless",
+      "marca": "ASUS",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "ROG Strix Scope",
+      "marca": "ASUS",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "ROG Claymore II",
+      "marca": "ASUS",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "ROG Delta S",
+      "marca": "ASUS",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Placa ROG Strix (Aura)",
+      "marca": "ASUS",
+      "tipo": "placa",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Controlador Aura Sync según OpenRGB; zonas según modelo."
+    },
+    {
+      "nombre": "Placa TUF Gaming (Aura)",
+      "marca": "ASUS",
+      "tipo": "placa",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Clutch GM41",
+      "marca": "MSI",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Vigor GK50",
+      "marca": "MSI",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Placa MAG (Mystic Light)",
+      "marca": "MSI",
+      "tipo": "placa",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Controlador Mystic Light según OpenRGB."
+    },
+    {
+      "nombre": "Placa MPG (Mystic Light)",
+      "marca": "MSI",
+      "tipo": "placa",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Aorus M5",
+      "marca": "Gigabyte",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Aorus K9",
+      "marca": "Gigabyte",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Placa Aorus (RGB Fusion)",
+      "marca": "Gigabyte",
+      "tipo": "placa",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Controlador RGB Fusion/ITE según OpenRGB."
+    },
+    {
+      "nombre": "Placa B650 (RGB Fusion)",
+      "marca": "Gigabyte",
+      "tipo": "placa",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "K2",
+      "marca": "Keychron",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "VIA/QMK según versión; macros por combinación desde Khaos."
+    },
+    {
+      "nombre": "K8 Pro",
+      "marca": "Keychron",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "QMK/VIA en versiones Pro."
+    },
+    {
+      "nombre": "Q1",
+      "marca": "Keychron",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "QMK/VIA."
+    },
+    {
+      "nombre": "Model D",
+      "marca": "Glorious",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "libratbag"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Model I",
+      "marca": "Glorious",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Vulcan 120",
+      "marca": "Roccat",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "MM711",
+      "marca": "Cooler Master",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB",
+        "libratbag"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "SK630",
+      "marca": "Cooler Master",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Placa Steel Legend (Polychrome)",
+      "marca": "ASRock",
+      "tipo": "placa",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Controlador Polychrome según OpenRGB."
+    },
+    {
+      "nombre": "Placa Taichi (Polychrome)",
+      "marca": "ASRock",
+      "tipo": "placa",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "conocido"
+        }
+      ],
+      "notas": "Capacidades según las listas públicas de la vía indicada; lo no probado en hardware real va «Sin verificar»."
+    },
+    {
+      "nombre": "Icarus",
+      "marca": "Newskill",
+      "tipo": "auriculares",
+      "vid_pid": null,
+      "vias": [
+        "HeadsetControl"
+      ],
+      "capacidades": [
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "«Sin verificar»: sin vía abierta confirmada."
+    },
+    {
+      "nombre": "Suiko",
+      "marca": "Newskill",
+      "tipo": "teclado",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_teclas",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "«Sin verificar»: RGB según lo detecte OpenRGB."
+    },
+    {
+      "nombre": "GXT 165",
+      "marca": "Trust",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "libratbag",
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "«Sin verificar» en hardware real."
+    },
+    {
+      "nombre": "MMW3",
+      "marca": "Mars Gaming",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "«Sin verificar» en hardware real."
+    },
+    {
+      "nombre": "Skiller SGM3",
+      "marca": "Sharkoon",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "OpenRGB"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "rgb",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "«Sin verificar» en hardware real."
+    },
+    {
+      "nombre": "XM1r",
+      "marca": "Endgame Gear",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "libratbag"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "conocido"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "macros_botones",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "memoria_integrada",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Sin RGB."
+    },
+    {
+      "nombre": "EC2-C",
+      "marca": "Zowie",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "libratbag"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "conocido"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Ajustes por botones físicos; sin programa del fabricante."
+    },
+    {
+      "nombre": "Starlight-12",
+      "marca": "Finalmouse",
+      "tipo": "raton",
+      "vid_pid": null,
+      "vias": [
+        "Inventario USB (solo lectura)"
+      ],
+      "capacidades": [
+        {
+          "id": "dpi",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "frecuencia",
+          "estado": "sin_verificar"
+        },
+        {
+          "id": "bateria",
+          "estado": "sin_verificar"
+        }
+      ],
+      "notas": "Sin vía abierta conocida: solo inventario."
+    }
   ]
 }

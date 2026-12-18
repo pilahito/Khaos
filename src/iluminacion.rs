@@ -227,6 +227,11 @@ impl Perfil {
 pub struct Config {
     pub perfiles: Vec<Perfil>,
     pub apagar_al_cerrar: bool,
+    /// Aplicar el perfil de sincronización al abrir Khaos. Solo si el
+    /// usuario lo activa; por defecto, no.
+    pub aplicar_al_arrancar: bool,
+    /// Nombre del perfil a aplicar al arrancar.
+    pub perfil_arranque: Option<String>,
 }
 
 fn dir_config() -> io::Result<PathBuf> {
@@ -288,6 +293,8 @@ fn ajuste_desde(v: &Value) -> Result<Ajuste, String> {
 pub fn codificar(config: &Config) -> String {
     json!({
         "apagar_al_cerrar": config.apagar_al_cerrar,
+        "aplicar_al_arrancar": config.aplicar_al_arrancar,
+        "perfil_arranque": config.perfil_arranque,
         "perfiles": config.perfiles.iter().map(|p| json!({
             "nombre": p.nombre,
             "sincronizado": p.sincronizado,
@@ -348,6 +355,14 @@ pub fn decodificar(s: &str) -> Result<Config, String> {
             .get("apagar_al_cerrar")
             .and_then(Value::as_bool)
             .unwrap_or(false),
+        aplicar_al_arrancar: v
+            .get("aplicar_al_arrancar")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        perfil_arranque: v
+            .get("perfil_arranque")
+            .and_then(Value::as_str)
+            .map(str::to_string),
     })
 }
 
@@ -634,6 +649,92 @@ pub fn aplicar_a(
         .collect()
 }
 
+/// Aplica un ajuste a cualquier dispositivo que OpenRGB detecte, por
+/// su índice, usando solo modos que el propio dispositivo declara.
+/// Es la vía del editor universal: no depende del modelo.
+pub fn aplicar_indice(visto: &VistoOpenRgb, ajuste: &Ajuste) -> Result<String, String> {
+    ajuste.validar()?;
+    let modo = elegir_modo(ajuste.efecto, &visto.modos).ok_or_else(|| {
+        format!(
+            "No disponible: {} no declara un modo para «{}» (declara: {}); no se ha enviado nada.",
+            visto.nombre,
+            ajuste.efecto.label(),
+            if visto.modos.is_empty() {
+                "ninguno legible".to_string()
+            } else {
+                visto.modos.join(", ")
+            }
+        )
+    })?;
+    let args = argumentos_aplicar(visto.indice, &modo, ajuste);
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    ejecutar_openrgb(&refs, "20s")?;
+    Ok(format!(
+        "{}: efecto «{}» (modo OpenRGB «{}») enviado. Comprueba las luces; sigue «Sin verificar» hasta verlo en tu equipo.",
+        visto.nombre,
+        ajuste.efecto.label(),
+        modo
+    ))
+}
+
+/// Sincronización maestra: el mismo color/efecto/brillo/velocidad a
+/// TODOS los dispositivos que OpenRGB detecte a la vez, más la placa
+/// por su helper aislado si OpenRGB no la expone. Devuelve el
+/// resultado de cada dispositivo por separado: quién aplicó, quién no
+/// soporta ese efecto y quién falló. Nunca un éxito global fingido.
+pub fn sincronizar_todos(ajuste: &Ajuste) -> Vec<(String, Result<String, String>)> {
+    let mut resultados: Vec<(String, Result<String, String>)> = Vec::new();
+    match detectar_openrgb() {
+        Ok(vistos) => {
+            let placa_en_openrgb = buscar(Dispositivo::Placa, &vistos).is_some();
+            if vistos.is_empty() {
+                resultados.push((
+                    "OpenRGB".into(),
+                    Err("Sin lectura: OpenRGB no detecta ningún dispositivo de iluminación.".into()),
+                ));
+            }
+            for visto in &vistos {
+                resultados.push((visto.nombre.clone(), aplicar_indice(visto, ajuste)));
+            }
+            if !placa_en_openrgb {
+                resultados.push((
+                    Dispositivo::Placa.label().into(),
+                    aplicar(Dispositivo::Placa, ajuste),
+                ));
+            }
+        }
+        Err(e) => {
+            resultados.push(("OpenRGB".into(), Err(e)));
+            resultados.push((
+                Dispositivo::Placa.label().into(),
+                aplicar(Dispositivo::Placa, ajuste),
+            ));
+        }
+    }
+    resultados
+}
+
+/// Resumen honesto de una sincronización: cuántos aplicaron de cuántos.
+pub fn resumen_sync(resultados: &[(String, Result<String, String>)]) -> String {
+    let bien = resultados.iter().filter(|(_, r)| r.is_ok()).count();
+    let mut texto = format!(
+        "Sincronización: {bien} de {} dispositivo(s) aplicaron el ajuste.",
+        resultados.len()
+    );
+    for (nombre, r) in resultados {
+        texto.push_str(&format!(
+            "\n{} {}: {}",
+            if r.is_ok() { "✓" } else { "✗" },
+            nombre,
+            match r {
+                Ok(m) => m.clone(),
+                Err(m) => m.clone(),
+            }
+        ));
+    }
+    texto
+}
+
 pub fn resumen(resultados: &[(Dispositivo, Result<String, String>)]) -> String {
     resultados
         .iter()
@@ -704,6 +805,8 @@ mod tests {
     fn perfiles_round_trip_y_validacion() {
         let config = Config {
             apagar_al_cerrar: true,
+            aplicar_al_arrancar: true,
+            perfil_arranque: Some("Azul Titan".into()),
             perfiles: vec![Perfil {
                 nombre: "Azul Titan".into(),
                 ajuste: Ajuste::default(),

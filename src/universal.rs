@@ -58,6 +58,15 @@ pub struct Detectado {
     pub capacidades: Vec<String>,
     pub bateria: Option<u64>,
     pub detalle: String,
+    /// Identificador para actuar sobre él: id de libratbag, «vid:pid»
+    /// de HeadsetControl o USB. Vacío si la vía no da ninguno.
+    pub id: String,
+    /// Índice en OpenRGB si se detectó por esa vía.
+    pub indice_openrgb: Option<u32>,
+    /// Modos RGB que el propio dispositivo declara en OpenRGB.
+    pub modos: Vec<String>,
+    /// Zonas RGB que declara en OpenRGB.
+    pub zonas: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -226,6 +235,10 @@ pub fn analizar_ratbagctl(texto: &str) -> Vec<Detectado> {
                 ],
                 bateria: None,
                 detalle: format!("Identificador libratbag: {id}. PPP y frecuencia solo si libratbag los expone para este modelo: «Sin verificar» hasta leerlos."),
+                id: id.to_string(),
+                indice_openrgb: None,
+                modos: Vec::new(),
+                zonas: Vec::new(),
             })
         })
         .collect()
@@ -259,6 +272,15 @@ pub fn analizar_headsetcontrol(texto: &str) -> Vec<Detectado> {
             if d.get("capabilities").is_some() {
                 capacidades.push("Capacidades declaradas por HeadsetControl".into());
             }
+            let vid_pid = match (
+                d.get("idVendor").and_then(Value::as_str),
+                d.get("idProduct").and_then(Value::as_str),
+            ) {
+                (Some(v), Some(p)) if !v.is_empty() && !p.is_empty() => {
+                    format!("{}:{}", v.to_lowercase(), p.to_lowercase())
+                }
+                _ => String::new(),
+            };
             Some(Detectado {
                 nombre,
                 tipo: Tipo::Auriculares,
@@ -270,6 +292,10 @@ pub fn analizar_headsetcontrol(texto: &str) -> Vec<Detectado> {
                 } else {
                     "Sin lectura de batería en este momento.".into()
                 },
+                id: vid_pid,
+                indice_openrgb: None,
+                modos: Vec::new(),
+                zonas: Vec::new(),
             })
         })
         .collect()
@@ -311,6 +337,10 @@ pub fn desde_openrgb(vistos: &[crate::iluminacion::VistoOpenRgb]) -> Vec<Detecta
                 capacidades,
                 bateria: None,
                 detalle: format!("Índice OpenRGB {}. Solo se aplican modos que el propio dispositivo declara.", v.indice),
+                id: String::new(),
+                indice_openrgb: Some(v.indice),
+                modos: v.modos.clone(),
+                zonas: v.zonas.clone(),
             }
         })
         .collect()
@@ -348,6 +378,10 @@ pub fn analizar_input_devices(texto: &str) -> Vec<Detectado> {
                         ],
                         bateria: None,
                         detalle: "El kernel lo conoce como dispositivo de entrada. Khaos no escribe en él por esta vía; colores y memoria interna dependen de OpenRGB/libratbag y quedan «Sin verificar».".into(),
+                        id: String::new(),
+                        indice_openrgb: None,
+                        modos: Vec::new(),
+                        zonas: Vec::new(),
                     });
                 }
             }
@@ -394,6 +428,10 @@ pub fn inventario_usb(dir: &Path) -> Vec<Detectado> {
             detalle: format!(
                 "USB {vid}:{pid}. Que aparezca aquí solo confirma la conexión; el control depende de OpenRGB, libratbag o HeadsetControl y queda «Sin verificar»."
             ),
+            id: format!("{vid}:{pid}"),
+            indice_openrgb: None,
+            modos: Vec::new(),
+            zonas: Vec::new(),
         });
         if salida.len() >= 64 {
             break;
@@ -712,6 +750,7 @@ mod tests {
                 dispositivos: [true, true, false, true],
                 sincronizado: true,
             }],
+            ..Default::default()
         };
         let macros = vec![crate::macro_pad::Macro {
             name: "Pausa".into(),

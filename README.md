@@ -1,4 +1,4 @@
-# Khaos 0.3.0 — Panel universal de dispositivos para Linux
+# Khaos 0.4.0 — Panel universal de dispositivos para Linux
 
 Panel nativo en Rust (eframe/egui) para controlar periféricos gaming y
 luces RGB en Linux: ratones, teclados, auriculares y placas base, sea
@@ -18,7 +18,7 @@ icono de Khaos es el del proyecto, sin cambios.
   libratbag/ratbagctl (ratones), HeadsetControl (auriculares), Solaar
   y el inventario del kernel/USB en solo lectura. Cada dispositivo
   aparece con lo que la herramienta que lo detecta declara de verdad.
-- **Base de datos de dispositivos** (`datos/dispositivos.json`, 30
+- **Base de datos de dispositivos** (`datos/dispositivos.json`, 94
   modelos de las marcas principales): nombre, tipo, VID:PID cuando
   consta públicamente, vías de control en Linux, capacidades (PPP,
   frecuencia, macros, memoria integrada, RGB, batería) y límites.
@@ -33,6 +33,41 @@ icono de Khaos es el del proyecto, sin cambios.
 - **Iluminación**: efectos (fijo, respiración, ola/arcoíris, reactivo,
   apagado) por dispositivo o sincronizados, perfiles guardados y
   apagado al cerrar si lo activas.
+- **Sincronizar todos los colores a la vez** (nuevo en 0.4.0): un
+  control maestro aplica color, efecto, brillo y velocidad a todos
+  los dispositivos que OpenRGB detecte (más la placa por su helper),
+  con respuesta por dispositivo: quién aplicó, quién no soporta ese
+  efecto y quién falló. Perfiles de sincronización guardados y
+  aplicación al abrir Khaos solo si lo activas.
+- **Editor de cualquier dispositivo** (nuevo en 0.4.0): cada
+  dispositivo detectado —auriculares, teclado, ratón, placa y demás—
+  abre su editor con lo que su vía Linux permita de verdad: colores
+  y efectos (OpenRGB), PPP/frecuencia/macros/memoria integrada
+  (libratbag), batería y retorno de micrófono (HeadsetControl),
+  macros por combinación (teclado). Lo que no soporte se muestra como
+  no disponible con el motivo; no se finge.
+- **Actualización desde la app** (nuevo en 0.4.0): botón «Buscar
+  actualizaciones» en Ajustes y aviso discreto en la cabecera.
+  Consulta las releases públicas de `pilahito/Khaos` en GitHub sin
+  cuenta ni token; si aún no hay releases, lo dice («Todavía no hay
+  versiones publicadas»). Descarga solo con tu confirmación, verifica
+  tamaño y SHA-256 si la release lo publica (si no, lo dice), deja la
+  nueva versión en carpeta aparte con instrucciones y solo sustituye
+  el binario actual si lo confirmas, con copia del anterior para
+  volver atrás. Canal estable o con pre-releases, «ahora no»,
+  «saltar esta versión» y comprobación automática opcional apagada
+  por defecto. Sin telemetría: la única red es la consulta a GitHub
+  que pides o activas. También por consola:
+  `khos-rust --buscar-actualizacion` (solo consulta, nunca instala).
+- **Descargar actualización de BIOS** (nuevo en 0.4.0): detecta la
+  placa y su BIOS (DMI en solo lectura), busca en la web oficial del
+  fabricante una BIOS más nueva para ese modelo exacto y, con tu
+  confirmación, la descarga verificando tamaño y hash si el
+  fabricante lo publica, con instrucciones paso a paso para Q-Flash
+  o equivalente. **Khaos nunca flashea la BIOS ni toca Secure Boot**:
+  la actualización la haces tú desde la propia BIOS. Si no se puede
+  confirmar el modelo exacto o la fuente oficial, no descarga nada.
+  Por consola: `khos-rust --buscar-bios` (solo busca).
 - **Macros**: en botones del ratón (libratbag, doble confirmación),
   por combinación de teclas para el teclado (con la línea `bind` de
   Hyprland generada) y editor local seguro que nunca emite entrada
@@ -68,6 +103,7 @@ nunca instala nada por su cuenta):
 | HeadsetControl | Auriculares: batería, luces, retorno de micrófono | `sudo pacman -S headsetcontrol` |
 | Solaar | Batería y PPP de inalámbricos compatibles | `sudo pacman -S solaar` |
 | espeak-ng | Voz de batería con el porcentaje exacto | `sudo pacman -S espeak-ng` |
+| curl | Actualización desde la app y búsqueda de BIOS oficial | `sudo pacman -S curl` |
 
 Permisos: si una herramienta ve el dispositivo pero no puede leerlo,
 la sección Detección ofrece reglas udev para copiar o instalar con
@@ -86,7 +122,8 @@ nunca la pide ni la guarda).
   modelo es compatible. Sin botones, no hay macros: acciones rápidas
   desde el panel.
 - **Placas base / RGB**: efectos y zonas que OpenRGB declare para el
-  controlador. Sin tocar BIOS ni firmware.
+  controlador. La BIOS solo se descarga y se prepara; nunca se
+  flashea desde Khaos ni se toca Secure Boot.
 
 ## Límites honestos
 

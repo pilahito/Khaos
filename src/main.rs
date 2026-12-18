@@ -13,6 +13,9 @@ mod vistas;
 mod universal;
 mod base_datos;
 mod idiomas;
+mod actualizaciones;
+mod editor;
+mod bios;
 use eframe::egui::{
     self, Align, Color32, FontId, Layout, Pos2, Rect, RichText, Sense, Stroke, Vec2,
 };
@@ -43,6 +46,12 @@ enum ResultJob {
     Ratones(Result<Vec<(String, String)>, String>),
     Charge(Option<charge::Reading>, Option<charge::Reading>, bool),
     Inventario(universal::Inventario),
+    Actualizacion(Result<actualizaciones::Estado, String>),
+    DescargaActualizacion(Result<actualizaciones::Descarga, String>),
+    SustitucionActualizacion(Result<String, String>),
+    SyncLuces(Vec<(String, Result<String, String>)>),
+    BiosBusqueda(Result<(bios::PlacaInfo, bios::BiosDisponible), String>),
+    BiosDescarga(Result<bios::BiosDescargada, String>),
 }
 
 struct Panel {
@@ -101,6 +110,21 @@ struct Panel {
     udev_confirmar_1: bool,
     udev_confirmar_2: bool,
     mostrar_bienvenida: bool,
+    upd_config: actualizaciones::Config,
+    upd_estado: Option<actualizaciones::Estado>,
+    upd_descarga: Option<actualizaciones::Descarga>,
+    upd_descartada_sesion: bool,
+    upd_confirmar_sustitucion: bool,
+    upd_comprobar_al_arrancar: bool,
+    editor_seleccion: Option<usize>,
+    editor_dpi: u16,
+    editor_hz: u16,
+    editor_sidetone: u8,
+    luz_resultados_sync: Vec<(String, Result<String, String>)>,
+    luz_arranque_pendiente: bool,
+    bios_placa: Option<Result<bios::PlacaInfo, String>>,
+    bios_disponible: Option<bios::BiosDisponible>,
+    bios_confirmar_descarga: bool,
     mouse_photo: Option<egui::TextureHandle>,
     headset_photo: Option<egui::TextureHandle>,
     keyboard_photo: Option<egui::TextureHandle>,
@@ -138,6 +162,10 @@ impl Panel {
         };
         let aviso_inicial = theme::load().err().or(luz_error).or(bateria_error).or(teclado_error);
         let (catalogo, catalogo_aviso) = base_datos::cargar();
+        let upd_config = actualizaciones::cargar_config();
+        let upd_comprobar_al_arrancar =
+            actualizaciones::debe_comprobar_auto(&upd_config, actualizaciones::ahora_epoch());
+        let luz_arranque = luz_config.aplicar_al_arrancar;
         let panel = Self {
             tower_ready: false,
             timeline: timeline::Editor::from_disk(),
@@ -194,6 +222,21 @@ impl Panel {
             udev_confirmar_1: false,
             udev_confirmar_2: false,
             mostrar_bienvenida: universal::bienvenida_pendiente(),
+            upd_config,
+            upd_estado: None,
+            upd_descarga: None,
+            upd_descartada_sesion: false,
+            upd_confirmar_sustitucion: false,
+            upd_comprobar_al_arrancar,
+            editor_seleccion: None,
+            editor_dpi: 1600,
+            editor_hz: 1000,
+            editor_sidetone: 64,
+            luz_resultados_sync: Vec::new(),
+            luz_arranque_pendiente: luz_arranque,
+            bios_placa: None,
+            bios_disponible: None,
+            bios_confirmar_descarga: false,
             mouse_photo: photos::texture(ctx, "logitech/g502-x-plus", photos::MOUSE),
             keyboard_photo: photos::texture(ctx, "newskill/serike-v2", photos::KEYBOARD),
             headset_photo: photos::texture(ctx, "logitech/g733", photos::HEADSET),
@@ -340,6 +383,75 @@ impl Panel {
                 )));
                 self.inventario = Some(inv);
             }
+            ResultJob::Actualizacion(r) => match r {
+                Ok(estado) => {
+                    self.upd_config.ultima_comprobacion = actualizaciones::ahora_epoch();
+                    let _ = actualizaciones::guardar_config(&self.upd_config);
+                    self.notice = Some((true, match &estado {
+                        actualizaciones::Estado::SinReleases =>
+                            idiomas::t("upd_sin_releases").to_string(),
+                        actualizaciones::Estado::Actualizado { .. } =>
+                            idiomas::t("upd_al_dia").to_string(),
+                        actualizaciones::Estado::Disponible(r) => format!(
+                            "{}: Khaos {}",
+                            idiomas::t("upd_disponible"),
+                            r.version
+                        ),
+                        actualizaciones::Estado::Saltada(_) =>
+                            idiomas::t("upd_saltada").to_string(),
+                    }));
+                    self.upd_estado = Some(estado);
+                }
+                Err(e) => self.notice = Some((false, e)),
+            },
+            ResultJob::DescargaActualizacion(r) => match r {
+                Ok(descarga) => {
+                    self.notice = Some((true, format!(
+                        "Khaos {} descargado y verificado ({}). Queda en {} sin tocar tu instalación actual.",
+                        descarga.version,
+                        descarga.verificacion,
+                        descarga.fichero.display()
+                    )));
+                    self.upd_descarga = Some(descarga);
+                    self.upd_confirmar_sustitucion = false;
+                }
+                Err(e) => self.notice = Some((false, e)),
+            },
+            ResultJob::SustitucionActualizacion(r) => {
+                self.upd_confirmar_sustitucion = false;
+                self.notice = Some(outcome(r));
+            }
+            ResultJob::SyncLuces(resultados) => {
+                let todo_bien = resultados.iter().all(|(_, r)| r.is_ok());
+                let texto = iluminacion::resumen_sync(&resultados);
+                self.luz_resultados_sync = resultados;
+                self.notice = Some((todo_bien, texto));
+            }
+            ResultJob::BiosBusqueda(r) => match r {
+                Ok((placa, disponible)) => {
+                    self.notice = Some((true, format!(
+                        "BIOS {} disponible para {} {} en la web oficial. Descárgala solo si la quieres; Khaos no la flashea.",
+                        disponible.version, placa.fabricante, placa.modelo
+                    )));
+                    self.bios_placa = Some(Ok(placa));
+                    self.bios_disponible = Some(disponible);
+                    self.bios_confirmar_descarga = false;
+                }
+                Err(e) => self.notice = Some((false, e)),
+            },
+            ResultJob::BiosDescarga(r) => match r {
+                Ok(descarga) => {
+                    self.bios_confirmar_descarga = false;
+                    self.notice = Some((true, format!(
+                        "BIOS {} descargada y verificada ({}) en {} (carpeta {}). Sigue INSTRUCCIONES-BIOS.txt; Khaos no flashea nada.",
+                        descarga.version,
+                        descarga.verificacion,
+                        descarga.fichero.display(),
+                        descarga.carpeta.display()
+                    )));
+                }
+                Err(e) => self.notice = Some((false, e)),
+            }
             ResultJob::Updates(r) => match r {
                 Ok(items) => {
                     let msg = if items.is_empty() {
@@ -353,6 +465,182 @@ impl Panel {
                 Err(e) => self.notice = Some((false, e)),
             },
         }
+    }
+
+
+    /// Caja «Actualización de Khaos»: buscar, descargar con
+    /// confirmación y sustituir el binario con copia de seguridad.
+    /// Nada se descarga ni se instala sin que el usuario lo pida.
+    fn caja_actualizacion_app(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
+        box_frame().show(ui, |ui| {
+            ui.heading(idiomas::t("upd_titulo"));
+            ui.label(format!(
+                "{}: Khaos {}",
+                idiomas::t("upd_version_actual"),
+                actualizaciones::VERSION_ACTUAL
+            ));
+            ui.small(RichText::new(idiomas::t("upd_nota_red")).color(theme::muted()));
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .add_enabled(!busy, accent_button(idiomas::t("upd_buscar")))
+                    .clicked()
+                {
+                    let config = self.upd_config.clone();
+                    self.run(ctx, move || {
+                        ResultJob::Actualizacion(actualizaciones::consultar(&config))
+                    });
+                }
+                if busy {
+                    ui.spinner();
+                    ui.label(idiomas::t("upd_buscando"));
+                }
+            });
+            match &self.upd_estado {
+                None => {}
+                Some(actualizaciones::Estado::SinReleases) => {
+                    ui.add_space(6.0);
+                    ui.label(idiomas::t("upd_sin_releases"));
+                }
+                Some(actualizaciones::Estado::Actualizado { ultima }) => {
+                    ui.add_space(6.0);
+                    ui.label(match ultima {
+                        Some(v) => format!("{} ({v})", idiomas::t("upd_al_dia")),
+                        None => idiomas::t("upd_al_dia").to_string(),
+                    });
+                }
+                Some(actualizaciones::Estado::Saltada(release)) => {
+                    ui.add_space(6.0);
+                    ui.label(format!(
+                        "Khaos {} · {}",
+                        release.version,
+                        idiomas::t("upd_saltada")
+                    ));
+                }
+                Some(actualizaciones::Estado::Disponible(release)) => {
+                    let release = (**release).clone();
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new(format!(
+                            "{}: Khaos {}",
+                            idiomas::t("upd_disponible"),
+                            release.version
+                        ))
+                        .strong()
+                        .color(theme::accent()),
+                    );
+                    if !release.fecha.is_empty() {
+                        ui.small(format!("{} {}", idiomas::t("upd_publicada"), release.fecha));
+                    }
+                    ui.label(actualizaciones::resumir_notas(&release.notas));
+                    ui.add_space(6.0);
+                    ui.horizontal_wrapped(|ui| {
+                        if ui
+                            .add_enabled(!busy, accent_button(idiomas::t("upd_descargar")))
+                            .clicked()
+                        {
+                            let release = release.clone();
+                            self.run(ctx, move || {
+                                ResultJob::DescargaActualizacion(
+                                    actualizaciones::descargar(&release),
+                                )
+                            });
+                        }
+                        if ui.button(idiomas::t("upd_ahora_no")).clicked() {
+                            self.upd_descartada_sesion = true;
+                        }
+                        if ui.button(idiomas::t("upd_saltar")).clicked() {
+                            self.upd_config.version_saltada =
+                                Some(release.version.to_string());
+                            match actualizaciones::guardar_config(&self.upd_config) {
+                                Ok(()) => {
+                                    self.upd_estado = Some(
+                                        actualizaciones::Estado::Saltada(Box::new(
+                                            release.clone(),
+                                        )),
+                                    );
+                                    self.notice =
+                                        Some((true, idiomas::t("upd_saltada").to_string()));
+                                }
+                                Err(e) => self.notice = Some((false, e)),
+                            }
+                        }
+                    });
+                }
+            }
+            if let Some(descarga) = self.upd_descarga.clone() {
+                ui.separator();
+                ui.label(format!(
+                    "Khaos {} · {}",
+                    descarga.version, descarga.verificacion
+                ));
+                ui.small(descarga.fichero.display().to_string());
+                ui.small(descarga.carpeta.display().to_string());
+                if descarga.binario.is_some() {
+                    if !self.upd_confirmar_sustitucion {
+                        if ui
+                            .add_enabled(!busy, egui::Button::new(idiomas::t("upd_sustituir")))
+                            .clicked()
+                        {
+                            self.upd_confirmar_sustitucion = true;
+                        }
+                    } else {
+                        ui.label(
+                            "Se guardará una copia del binario actual para volver atrás.                              La instalación estable no se toca y Khaos no se reinicia solo.",
+                        );
+                        ui.horizontal_wrapped(|ui| {
+                            if ui
+                                .add_enabled(
+                                    !busy,
+                                    accent_button(idiomas::t("upd_sustituir_confirmar")),
+                                )
+                                .clicked()
+                            {
+                                let descarga = descarga.clone();
+                                self.run(ctx, move || {
+                                    ResultJob::SustitucionActualizacion(
+                                        actualizaciones::sustituir_binario(&descarga),
+                                    )
+                                });
+                            }
+                            if ui.button(idiomas::t("upd_ahora_no")).clicked() {
+                                self.upd_confirmar_sustitucion = false;
+                            }
+                        });
+                    }
+                }
+            }
+            ui.separator();
+            ui.checkbox(
+                &mut self.upd_config.incluir_prereleases,
+                idiomas::t("upd_prereleases"),
+            );
+            ui.checkbox(
+                &mut self.upd_config.automatico,
+                idiomas::t("upd_automatico"),
+            );
+            if self.upd_config.automatico {
+                ui.horizontal(|ui| {
+                    ui.label(idiomas::t("upd_frecuencia"));
+                    let mut horas = self.upd_config.frecuencia_horas;
+                    if ui
+                        .add(egui::DragValue::new(&mut horas).range(1..=720))
+                        .changed()
+                    {
+                        self.upd_config.frecuencia_horas = horas;
+                    }
+                });
+            }
+            if ui.button(idiomas::t("upd_guardar_ajustes")).clicked() {
+                match actualizaciones::guardar_config(&self.upd_config) {
+                    Ok(()) => {
+                        self.notice =
+                            Some((true, idiomas::t("upd_guardar_ajustes").to_string()))
+                    }
+                    Err(e) => self.notice = Some((false, e)),
+                }
+            }
+        });
     }
 
     fn display(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -870,6 +1158,21 @@ impl Panel {
                         });
                     }
                     ui.small("Cada dispositivo responde por separado: si uno no tiene vía confirmada, dirá «Sin verificar» y no se fingirá el éxito. La placa solo admite color fijo por su helper aislado.");
+                    ui.separator();
+                    ui.heading(idiomas::t("sincronizar_todos"));
+                    ui.label("Un solo control maestro: el efecto, color, brillo y velocidad de arriba se aplican a la vez a todos los dispositivos que OpenRGB detecte, más la placa por su helper si OpenRGB no la expone.");
+                    if ui.add_enabled(!busy, accent_button(idiomas::t("sincronizar_todos"))).clicked() {
+                        let ajuste = self.luz_ajuste;
+                        self.run(ctx, move || {
+                            ResultJob::SyncLuces(iluminacion::sincronizar_todos(&ajuste))
+                        });
+                    }
+                    for (nombre, resultado) in &self.luz_resultados_sync {
+                        match resultado {
+                            Ok(msg) => ui.label(RichText::new(format!("✓ {nombre}: {msg}")).color(theme::accent())),
+                            Err(msg) => ui.label(RichText::new(format!("✗ {nombre}: {msg}")).color(Color32::LIGHT_RED)),
+                        };
+                    }
                 });
                 ui.add_space(14.0);
                 box_frame().show(ui, |ui| {
@@ -951,6 +1254,46 @@ impl Panel {
                         }
                     }
                     ui.small("Solo si lo activas tú. Al cerrar se envía «Apagado» a los dispositivos marcados arriba.");
+                    ui.separator();
+                    let mut al_arrancar = self.luz_config.aplicar_al_arrancar;
+                    if ui.checkbox(&mut al_arrancar, "Aplicar mi perfil de sincronización al abrir Khaos").changed() {
+                        let mut config = self.luz_config.clone();
+                        config.aplicar_al_arrancar = al_arrancar;
+                        if al_arrancar && config.perfil_arranque.is_none() {
+                            config.perfil_arranque =
+                                config.perfiles.first().map(|p| p.nombre.clone());
+                        }
+                        match iluminacion::guardar(&config) {
+                            Ok(()) => self.luz_config = config,
+                            Err(e) => self.notice = Some((false, e)),
+                        }
+                    }
+                    if self.luz_config.aplicar_al_arrancar {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Perfil al arrancar:");
+                            let nombres: Vec<String> = self
+                                .luz_config
+                                .perfiles
+                                .iter()
+                                .map(|p| p.nombre.clone())
+                                .collect();
+                            if nombres.is_empty() {
+                                ui.small("Guarda primero un perfil de sincronización.");
+                            }
+                            for nombre in nombres {
+                                let elegido =
+                                    self.luz_config.perfil_arranque.as_deref() == Some(&nombre);
+                                if ui.selectable_label(elegido, &nombre).clicked() {
+                                    let mut config = self.luz_config.clone();
+                                    config.perfil_arranque = Some(nombre);
+                                    match iluminacion::guardar(&config) {
+                                        Ok(()) => self.luz_config = config,
+                                        Err(e) => self.notice = Some((false, e)),
+                                    }
+                                }
+                            }
+                        });
+                    }
                 });
                 ui.add_space(14.0);
                 box_frame().show(ui, |ui| {
@@ -971,6 +1314,8 @@ impl Panel {
                     }
                     ui.small("Sin tocar BIOS ni firmware: solo iluminación.");
                 });
+                ui.add_space(14.0);
+                self.caja_bios(ui, ctx, busy);
             }
             Page::Macros => {
                 title(ui, idiomas::t("titulo_macros"), idiomas::t("sub_macros"));
@@ -1121,6 +1466,8 @@ impl Panel {
             Page::Deteccion => self.pagina_deteccion(ui, ctx, busy),
             Page::Ajustes => {
                 title(ui, idiomas::t("titulo_ajustes"), idiomas::t("sub_ajustes"));
+                self.caja_actualizacion_app(ui, ctx, busy);
+                ui.add_space(14.0);
                 box_frame().show(ui, |ui| {
                     ui.heading(idiomas::t("idioma"));
                     ui.horizontal_wrapped(|ui| {
@@ -1247,8 +1594,10 @@ impl Panel {
             }
             Page::Updates => {
                 title(ui, idiomas::t("titulo_actualizaciones"), idiomas::t("sub_actualizaciones"));
+                self.caja_actualizacion_app(ui, ctx, busy);
+                ui.add_space(14.0);
                 box_frame().show(ui, |ui| {
-                    ui.heading("Versiones instaladas");
+                    ui.heading("Herramientas del sistema");
                     for p in &self.packages { ui.monospace(p); }
                     ui.add_space(10.0);
                     if ui.add_enabled(!busy, accent_button("Buscar actualizaciones")).clicked() {
@@ -1483,6 +1832,216 @@ fn device_tile(
 impl Panel {
     /// Detección universal, herramientas, permisos, perfiles
     /// exportables y catálogo consultable de dispositivos.
+
+    /// Editor universal: todo lo que la vía Linux del dispositivo
+    /// permita, y lo demás como no disponible con su motivo.
+    fn editor_dispositivo(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        busy: bool,
+        d: &universal::Detectado,
+    ) {
+        egui::Frame::none()
+            .fill(theme::bg())
+            .rounding(12.0)
+            .stroke(Stroke::new(1.0_f32, theme::accent()))
+            .inner_margin(14.0)
+            .show(ui, |ui| {
+                ui.heading(format!("{}: {}", idiomas::t("editor_titulo"), d.nombre));
+                ui.small(format!("{} · vía {}", d.tipo.label(), d.via));
+                let entrada = base_datos::cruzar(&self.catalogo, &d.nombre, &d.detalle);
+                for control in editor::controles_para(d, entrada) {
+                    if control.disponible {
+                        ui.label(format!("✓ {} — {}", control.titulo, control.motivo));
+                    } else {
+                        ui.label(
+                            RichText::new(format!(
+                                "○ {}: no disponible. {}",
+                                control.titulo, control.motivo
+                            ))
+                            .color(theme::muted()),
+                        );
+                    }
+                }
+                ui.separator();
+                // Colores por OpenRGB genérico
+                if let Some(indice) = d.indice_openrgb {
+                    ui.heading("Colores y efectos");
+                    ui.horizontal_wrapped(|ui| {
+                        for efecto in iluminacion::Efecto::ALL {
+                            ui.selectable_value(&mut self.luz_ajuste.efecto, efecto, efecto.label());
+                        }
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        ui.color_edit_button_srgb(&mut self.luz_ajuste.color);
+                        ui.add(egui::Slider::new(&mut self.luz_ajuste.brillo, 0..=100).text("Brillo %"));
+                        if self.luz_ajuste.efecto.usa_velocidad() {
+                            ui.add(egui::Slider::new(&mut self.luz_ajuste.velocidad, 0..=100).text("Velocidad %"));
+                        }
+                    });
+                    if ui.add_enabled(!busy, accent_button("Aplicar colores a este dispositivo")).clicked() {
+                        let ajuste = self.luz_ajuste;
+                        let visto = iluminacion::VistoOpenRgb {
+                            indice,
+                            nombre: d.nombre.clone(),
+                            modos: d.modos.clone(),
+                            zonas: d.zonas.clone(),
+                        };
+                        self.run(ctx, move || {
+                            ResultJob::Texto(iluminacion::aplicar_indice(&visto, &ajuste))
+                        });
+                    }
+                }
+                // Ratón libratbag: PPP y frecuencia
+                if d.via == "libratbag" && !d.id.is_empty() {
+                    ui.heading("Ratón: PPP y frecuencia");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.add(egui::Slider::new(&mut self.editor_dpi, 100..=25600).text("PPP"));
+                        if ui.add_enabled(!busy, egui::Button::new("Enviar PPP (perfil 0, etapa 0)")).clicked() {
+                            let (id, dpi) = (d.id.clone(), self.editor_dpi);
+                            self.run(ctx, move || {
+                                ResultJob::Texto(editor::enviar_dpi_ratbag(&id, 0, 0, dpi))
+                            });
+                        }
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        for hz in [125u16, 250, 500, 1000] {
+                            ui.selectable_value(&mut self.editor_hz, hz, format!("{hz} Hz"));
+                        }
+                        if ui.add_enabled(!busy, egui::Button::new("Enviar frecuencia (perfil 0)")).clicked() {
+                            let (id, hz) = (d.id.clone(), self.editor_hz);
+                            self.run(ctx, move || {
+                                ResultJob::Texto(editor::enviar_frecuencia_ratbag(&id, 0, hz))
+                            });
+                        }
+                    });
+                    ui.small("Macros en botones y memoria integrada: en la sección Ratón y en «Memoria integrada» de esta página, con doble confirmación.");
+                }
+                // Auriculares HeadsetControl genérico
+                if d.via == "HeadsetControl" {
+                    ui.heading("Auriculares");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.add(egui::Slider::new(&mut self.editor_sidetone, 0..=128).text("Retorno de micrófono"));
+                        if ui.add_enabled(!busy, egui::Button::new("Aplicar retorno")).clicked() {
+                            let (id, n) = (d.id.clone(), self.editor_sidetone);
+                            self.run(ctx, move || {
+                                ResultJob::Texto(editor::headset_ajuste(&id, Some(n), None))
+                            });
+                        }
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.add_enabled(!busy, egui::Button::new("Luces encender")).clicked() {
+                            let id = d.id.clone();
+                            self.run(ctx, move || {
+                                ResultJob::Texto(editor::headset_ajuste(&id, None, Some(true)))
+                            });
+                        }
+                        if ui.add_enabled(!busy, egui::Button::new("Luces apagar")).clicked() {
+                            let id = d.id.clone();
+                            self.run(ctx, move || {
+                                ResultJob::Texto(editor::headset_ajuste(&id, None, Some(false)))
+                            });
+                        }
+                    });
+                }
+                if d.tipo == universal::Tipo::Teclado {
+                    ui.small("Macros por combinación de teclas: en la sección Teclado, con la línea bind de Hyprland generada.");
+                }
+            });
+    }
+
+    /// BIOS de la placa: detectar, buscar en la web oficial y
+    /// descargar con confirmación. Nunca flashear.
+    fn caja_bios(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
+        box_frame().show(ui, |ui| {
+            ui.heading(idiomas::t("bios_titulo"));
+            ui.label(
+                "Khaos detecta tu placa y busca en la web oficial del fabricante si hay                  una BIOS más nueva para ese modelo exacto. Si la hay, puedes descargarla                  aquí con tu confirmación y queda preparada con instrucciones paso a paso.                  Khaos nunca flashea la BIOS ni toca Secure Boot: la actualización la                  haces tú desde la propia BIOS (Q-Flash o equivalente).",
+            );
+            if self.bios_placa.is_none() {
+                self.bios_placa = Some(bios::leer_placa(std::path::Path::new(
+                    "/sys/class/dmi/id",
+                )));
+            }
+            match &self.bios_placa {
+                Some(Ok(placa)) => {
+                    ui.label(format!(
+                        "Placa: {} {} · BIOS instalada: {}{}",
+                        placa.fabricante,
+                        placa.modelo,
+                        placa.version_bios,
+                        if placa.fecha_bios.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" ({})", placa.fecha_bios)
+                        }
+                    ));
+                    let placa = placa.clone();
+                    if ui
+                        .add_enabled(!busy, accent_button("Buscar BIOS en la web oficial"))
+                        .clicked()
+                    {
+                        let placa_busqueda = placa.clone();
+                        self.run(ctx, move || {
+                            ResultJob::BiosBusqueda(
+                                bios::buscar_bios(&placa_busqueda)
+                                    .map(|b| (placa_busqueda.clone(), b)),
+                            )
+                        });
+                    }
+                    if let Some(disponible) = self.bios_disponible.clone() {
+                        ui.label(
+                            RichText::new(format!(
+                                "BIOS {} disponible en la web oficial.",
+                                disponible.version
+                            ))
+                            .strong()
+                            .color(theme::accent()),
+                        );
+                        ui.small(&disponible.url_pagina);
+                        if !self.bios_confirmar_descarga {
+                            if ui
+                                .add_enabled(!busy, egui::Button::new("Descargar BIOS"))
+                                .clicked()
+                            {
+                                self.bios_confirmar_descarga = true;
+                            }
+                        } else {
+                            ui.label(
+                                "Se descargará el fichero oficial y quedará en una carpeta                                  aparte con instrucciones. No se instala ni se flashea nada.",
+                            );
+                            ui.horizontal_wrapped(|ui| {
+                                if ui
+                                    .add_enabled(
+                                        !busy,
+                                        accent_button("Confirmar descarga de la BIOS"),
+                                    )
+                                    .clicked()
+                                {
+                                    let (placa, disponible) =
+                                        (placa.clone(), disponible.clone());
+                                    self.run(ctx, move || {
+                                        ResultJob::BiosDescarga(bios::descargar_bios(
+                                            &placa, &disponible,
+                                        ))
+                                    });
+                                }
+                                if ui.button(idiomas::t("upd_ahora_no")).clicked() {
+                                    self.bios_confirmar_descarga = false;
+                                }
+                            });
+                        }
+                    }
+                }
+                Some(Err(e)) => {
+                    ui.label(RichText::new(e).color(Color32::LIGHT_RED));
+                }
+                None => {}
+            }
+        });
+    }
+
     fn pagina_deteccion(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
         title(
             ui,
@@ -1510,7 +2069,7 @@ impl Panel {
                         }
                     }
                     let dispositivos = inv.dispositivos.clone();
-                    for d in &dispositivos {
+                    for (indice, d) in dispositivos.iter().enumerate() {
                         ui.add_space(8.0);
                         egui::Frame::none()
                             .fill(theme::bg())
@@ -1556,7 +2115,17 @@ impl Panel {
                                         ).color(theme::muted()));
                                     }
                                 }
+                                let editando = self.editor_seleccion == Some(indice);
+                                if ui.button(if editando { "Cerrar editor" } else { "Editar dispositivo" }).clicked() {
+                                    self.editor_seleccion = if editando { None } else { Some(indice) };
+                                }
                             });
+                    }
+                    if let Some(indice) = self.editor_seleccion {
+                        if let Some(d) = dispositivos.get(indice).cloned() {
+                            ui.add_space(12.0);
+                            self.editor_dispositivo(ui, ctx, busy, &d);
+                        }
                     }
                 }
             }
@@ -1910,6 +2479,30 @@ impl Panel {
         visuals.selection.bg_fill = Color32::from_rgb(32, 79, 81);
         ctx.set_visuals(visuals);
         let now = std::time::Instant::now();
+        if !self.sin_trabajos && self.result.is_none() && self.upd_comprobar_al_arrancar {
+            self.upd_comprobar_al_arrancar = false;
+            let config = self.upd_config.clone();
+            self.run(ctx, move || {
+                ResultJob::Actualizacion(actualizaciones::consultar(&config))
+            });
+        }
+        if !self.sin_trabajos && self.result.is_none() && self.luz_arranque_pendiente {
+            self.luz_arranque_pendiente = false;
+            if let Some(nombre) = self.luz_config.perfil_arranque.clone() {
+                if let Some(perfil) = self
+                    .luz_config
+                    .perfiles
+                    .iter()
+                    .find(|p| p.nombre == nombre)
+                    .cloned()
+                {
+                    let ajuste = perfil.ajuste;
+                    self.run(ctx, move || {
+                        ResultJob::SyncLuces(iluminacion::sincronizar_todos(&ajuste))
+                    });
+                }
+            }
+        }
         if !self.sin_trabajos && self.result.is_none() && now >= self.next_charge {
             self.next_charge = now + std::time::Duration::from_secs(30);
             let old = self.notice.take();
@@ -1998,6 +2591,28 @@ impl Panel {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("KHAOS   /   LINUX").size(11.0).color(theme::muted()));
                     ui.label(RichText::new(format!("·  {}", self.perfil_activo)).size(11.0).color(theme::accent()));
+                    if !self.upd_descartada_sesion {
+                        if let Some(release) = self
+                            .upd_estado
+                            .as_ref()
+                            .and_then(|e| e.release_nueva())
+                        {
+                            let texto = idiomas::t("upd_cabecera")
+                                .replace("{version}", &release.version.to_string());
+                            if ui
+                                .add(
+                                    egui::Button::new(
+                                        RichText::new(texto).size(11.0).color(theme::bg()),
+                                    )
+                                    .fill(theme::accent())
+                                    .rounding(8.0),
+                                )
+                                .clicked()
+                            {
+                                self.page = Page::Ajustes;
+                            }
+                        }
+                    }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
                             .add_enabled(
@@ -2068,6 +2683,58 @@ fn main() -> eframe::Result<()> {
         }
         return Ok(());
     }
+    if arg == Some("--buscar-actualizacion") {
+        // Solo consulta; nunca descarga ni instala nada.
+        let config = actualizaciones::cargar_config();
+        match actualizaciones::consultar(&config) {
+            Ok(actualizaciones::Estado::SinReleases) => {
+                println!("Todavía no hay versiones publicadas de Khaos en GitHub.");
+            }
+            Ok(actualizaciones::Estado::Actualizado { ultima }) => {
+                println!(
+                    "Khaos {} está actualizado (última publicada: {}).",
+                    actualizaciones::VERSION_ACTUAL,
+                    ultima.as_deref().unwrap_or("ninguna")
+                );
+            }
+            Ok(actualizaciones::Estado::Disponible(r)) => {
+                println!("Hay una versión nueva: Khaos {} ({})", r.version, r.fecha);
+                println!("{}", actualizaciones::resumir_notas(&r.notas));
+                println!("Descárgala desde Ajustes, con tu confirmación.");
+            }
+            Ok(actualizaciones::Estado::Saltada(r)) => {
+                println!("Khaos {} está disponible, pero pediste saltarla.", r.version);
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        return Ok(());
+    }
+    if arg == Some("--buscar-bios") {
+        // Solo busca en la web oficial; nunca descarga ni flashea.
+        match bios::leer_placa(std::path::Path::new("/sys/class/dmi/id")) {
+            Ok(placa) => {
+                println!(
+                    "Placa: {} {} · BIOS instalada: {}",
+                    placa.fabricante, placa.modelo, placa.version_bios
+                );
+                match bios::buscar_bios(&placa) {
+                    Ok(b) => println!(
+                        "BIOS {} disponible en la web oficial: {}",
+                        b.version, b.url_pagina
+                    ),
+                    Err(e) => println!("{e}"),
+                }
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        return Ok(());
+    }
     if arg == Some("--macro") {
         // Lo llama el bind de Hyprland de una combinación del teclado.
         let Some(nombre) = args.get(2) else {
@@ -2107,6 +2774,56 @@ fn main() -> eframe::Result<()> {
         let mut rasterizador = vistas::Rasterizador::default();
         let mut panel = Panel::con_contexto(&ctx, false);
         panel.sin_trabajos = true;
+        // Ejemplos solo para las vistas (etiquetados en pantalla):
+        // editor de un ratón detectado, resultado de sincronización y
+        // placa de ejemplo para la sección BIOS.
+        panel.inventario = Some(universal::Inventario {
+            dispositivos: vec![universal::Detectado {
+                nombre: "Ejemplo: ratón gaming (vista previa)".into(),
+                tipo: universal::Tipo::Raton,
+                via: "libratbag".into(),
+                capacidades: vec!["Macros de teclas en botones".into()],
+                bateria: Some(87),
+                detalle: "Ejemplo para la vista previa; no es una lectura real.".into(),
+                id: "event3".into(),
+                indice_openrgb: Some(0),
+                modos: vec!["Direct".into(), "Static".into(), "Breathing".into()],
+                zonas: vec!["Logo".into()],
+            }],
+            herramientas: Vec::new(),
+            avisos: vec!["Vista previa con datos de ejemplo.".into()],
+        });
+        panel.editor_seleccion = Some(0);
+        panel.luz_resultados_sync = vec![
+            (
+                "Ejemplo: ratón".into(),
+                Ok("efecto «Fijo» enviado (ejemplo de vista previa)".into()),
+            ),
+            (
+                "Ejemplo: teclado".into(),
+                Err("no declara un modo para ese efecto (ejemplo)".into()),
+            ),
+        ];
+        panel.bios_placa = Some(Ok(bios::PlacaInfo {
+            fabricante: "Gigabyte (ejemplo de vista previa)".into(),
+            modelo: "B760 GAMING X DDR4".into(),
+            version_bios: "F10".into(),
+            fecha_bios: "01/15/2026".into(),
+        }));
+        // Datos de ejemplo solo para la vista previa del actualizador.
+        panel.upd_estado = Some(actualizaciones::Estado::Disponible(Box::new(
+            actualizaciones::Release {
+                etiqueta: "v0.5.0".into(),
+                version: actualizaciones::Version::parsear("0.5.0").unwrap(),
+                nombre: "Ejemplo de vista previa".into(),
+                fecha: "2026-12-18".into(),
+                notas: "Ejemplo de vista previa: así se verá una versión nueva con sus notas,                         botones de descargar, ahora no y saltar esta versión."
+                    .into(),
+                prerelease: false,
+                url_web: String::new(),
+                assets: Vec::new(),
+            },
+        )));
         for (pagina, nombre) in [
             (Page::Home, "1-dispositivos.ppm"),
             (Page::Iluminacion, "2-iluminacion.ppm"),

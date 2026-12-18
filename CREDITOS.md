@@ -14,6 +14,7 @@ atribución siguiente.
 | OpenRGB | Adam Honse (CalcProgrammer1) y comunidad | GPL-2.0-or-later | Iluminación RGB: lista de dispositivos, modos y zonas que cada uno declara. https://gitlab.com/CalcProgrammer1/OpenRGB |
 | HeadsetControl | Tim Jonas (Sapd) y comunidad | GPL-3.0 | Batería, luces y retorno de micrófono de auriculares. https://github.com/Sapd/HeadsetControl |
 | Solaar | Comunidad Solaar | GPL-2.0-or-later | Batería y PPP de dispositivos inalámbricos compatibles. https://github.com/pwr-Solaar/Solaar |
+| curl | Daniel Stenberg y comunidad curl | Licencia curl (tipo MIT) | Consultas HTTPS con argumentos fijos y timeouts: releases de GitHub para actualizar Khaos y web oficial del fabricante para buscar BIOS. Se usa la herramienta del sistema en vez de una biblioteca HTTP/TLS pesada para dos consultas ocasionales. https://curl.se |
 | espeak-ng | Comunidad eSpeak NG | GPL-3.0-or-later | Voz de los avisos de batería en es/en/zh. https://github.com/espeak-ng/espeak-ng |
 
 Como se ejecutan como programas externos del sistema, sus licencias
@@ -21,7 +22,7 @@ GPL no se extienden al código de Khaos; se citan por reconocimiento.
 
 ## Datos de la base de dispositivos
 
-`datos/dispositivos.json` es un catálogo propio de Khaos. Los hechos
+`datos/dispositivos.json` es un catálogo propio de Khaos (94 modelos en 0.4.0). Los hechos
 públicos (qué vía controla cada familia de dispositivos en Linux)
 proceden de las listas públicas de dispositivos compatibles de
 libratbag (MIT), OpenRGB (GPL-2.0-or-later), HeadsetControl (GPL-3.0)
@@ -56,3 +57,12 @@ OpenMouse (AGPL-3.0) y OpenRazer (GPL-2.0-or-later) se mencionan solo
 como referencia de protocolos; no se ha copiado código suyo en esta
 versión por incompatibilidad de licencia con una reutilización
 directa sin adoptar sus términos.
+
+## Actualizaciones y BIOS
+
+La actualización desde la app consulta la API pública de GitHub
+(`pilahito/Khaos`) sin cuenta ni token y verifica el SHA-256 que la
+propia release publique. La búsqueda de BIOS solo acepta enlaces de
+dominios oficiales del fabricante detectado (Gigabyte, ASUS, MSI,
+ASRock, BIOSTAR); Khaos descarga y prepara el fichero, pero nunca
+flashea la BIOS ni toca Secure Boot.
