@@ -1,4 +1,10 @@
-//! Colores de la interfaz de KHOS y paletas guardadas para la torre.
+//! Identidad visual propia de Khaos y paletas guardadas para la torre.
+//!
+//! Aspecto gaming premium original: fondo grafito azulado, tarjetas
+//! azul acero y un acento turquesa neón propio de Khaos con un segundo
+//! acento violeta para degradados y resaltados. No replica marcas,
+//! logos, iconos ni diseños de ningún fabricante: los nombres de marca
+//! solo aparecen cuando son el nombre de un dispositivo detectado.
 //! Se guardan en ~/.config/khos-rust/tema.json (carpeta privada, 0700).
 use eframe::egui::Color32;
 use serde_json::{json, Value};
@@ -10,16 +16,54 @@ pub struct Theme {
     pub nav: [u8; 3],
     pub card: [u8; 3],
     pub accent: [u8; 3],
+    pub accent2: [u8; 3],
     pub muted: [u8; 3],
+    /// Densidad de la interfaz en % (80..=130).
+    pub densidad: u8,
+    /// Color del icono en la cabecera. El predeterminado es el del
+    /// icono original de Khaos (khos.svg, intacto); las variantes de
+    /// personalización solo cambian este color.
+    pub icono_acento: [u8; 3],
 }
 
+/// Identidad Khaos «Neón de acero»: grafito + azul acero + turquesa
+/// neón propio, con violeta como segundo acento.
 pub const DEFAULT: Theme = Theme {
-    bg: [16, 18, 22],
-    nav: [23, 26, 31],
-    card: [32, 38, 45],
-    accent: [98, 235, 217],
-    muted: [165, 177, 190],
+    bg: [10, 13, 18],
+    nav: [14, 18, 25],
+    card: [22, 28, 38],
+    accent: [0, 229, 199],
+    accent2: [139, 92, 246],
+    muted: [148, 163, 184],
+    densidad: 100,
+    icono_acento: [112, 237, 216],
 };
+
+/// Modo claro propio de Khaos (mismo acento, fondos claros).
+pub const CLARO: Theme = Theme {
+    bg: [238, 242, 246],
+    nav: [228, 234, 240],
+    card: [255, 255, 255],
+    accent: [0, 168, 150],
+    accent2: [124, 77, 220],
+    muted: [90, 104, 120],
+    densidad: 100,
+    icono_acento: [112, 237, 216],
+};
+
+/// Paleta de acentos para personalizar. Los tonos pastel proceden de
+/// la paleta abierta Catppuccin (MIT, ver CREDITOS.md); el primero es
+/// el turquesa propio de Khaos.
+pub const ACENTOS: [(&str, [u8; 3]); 8] = [
+    ("Turquesa Khaos", [0, 229, 199]),
+    ("Verde Catppuccin", [166, 227, 161]),
+    ("Azul Catppuccin", [137, 180, 250]),
+    ("Malva Catppuccin", [203, 166, 247]),
+    ("Rosa Catppuccin", [245, 194, 231]),
+    ("Melocotón Catppuccin", [250, 179, 135]),
+    ("Amarillo Catppuccin", [249, 226, 175]),
+    ("Rojo Catppuccin", [243, 139, 168]),
+];
 
 pub const MAX_PRESETS: usize = 8;
 
@@ -54,6 +98,37 @@ pub fn bg() -> Color32 { rgb(current().bg) }
 pub fn nav() -> Color32 { rgb(current().nav) }
 pub fn card() -> Color32 { rgb(current().card) }
 pub fn accent() -> Color32 { rgb(current().accent) }
+pub fn accent2() -> Color32 { rgb(current().accent2) }
+pub fn icono_acento() -> Color32 { rgb(current().icono_acento) }
+/// Texto principal legible según la luminosidad del fondo (oscuro/claro).
+pub fn texto() -> Color32 {
+    let bg = current().bg;
+    let luminosidad = 0.2126 * f32::from(bg[0]) + 0.7152 * f32::from(bg[1]) + 0.0722 * f32::from(bg[2]);
+    if luminosidad > 140.0 {
+        Color32::from_rgb(24, 32, 42)
+    } else {
+        Color32::from_rgb(234, 241, 247)
+    }
+}
+/// Borde suave de tarjetas, derivado del color de tarjeta.
+pub fn borde() -> Color32 {
+    let c = current().card;
+    Color32::from_rgb(
+        c[0].saturating_add(26),
+        c[1].saturating_add(30),
+        c[2].saturating_add(36),
+    )
+}
+/// Mezcla dos colores (0 = a, 1 = b) para degradados propios.
+pub fn mezcla(a: Color32, b: Color32, t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let canal = |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t) as u8;
+    Color32::from_rgb(
+        canal(a.r(), b.r()),
+        canal(a.g(), b.g()),
+        canal(a.b(), b.b()),
+    )
+}
 pub fn muted() -> Color32 { rgb(current().muted) }
 
 fn dir() -> io::Result<PathBuf> {
@@ -98,7 +173,16 @@ fn parse(s: &str) -> Result<(Theme, Vec<[u8; 3]>), String> {
         t.nav = campo("navegacion", t.nav)?;
         t.card = campo("tarjeta", t.card)?;
         t.accent = campo("acento", t.accent)?;
+        t.accent2 = campo("acento2", t.accent2)?;
         t.muted = campo("texto_suave", t.muted)?;
+        t.icono_acento = campo("icono_acento", t.icono_acento)?;
+        if let Some(d) = tema.get("densidad") {
+            let d = d.as_u64().ok_or("Densidad no válida")?;
+            t.densidad = u8::try_from(d)
+                .ok()
+                .filter(|d| (80..=130).contains(d))
+                .ok_or("Densidad no válida")?;
+        }
     }
     let paletas = match v.get("paletas").and_then(Value::as_array) {
         None => Vec::new(),
@@ -134,7 +218,8 @@ pub fn save(t: Theme, paletas: &[[u8; 3]]) -> Result<(), String> {
     let encoded = json!({
         "tema": {
             "fondo": t.bg, "navegacion": t.nav, "tarjeta": t.card,
-            "acento": t.accent, "texto_suave": t.muted
+            "acento": t.accent, "acento2": t.accent2, "texto_suave": t.muted,
+            "densidad": t.densidad, "icono_acento": t.icono_acento
         },
         "paletas": paletas,
     })

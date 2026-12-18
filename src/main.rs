@@ -7,6 +7,12 @@ mod rgb;
 mod timeline;
 mod photos;
 mod theme;
+mod iluminacion;
+mod macros_dispositivos;
+mod vistas;
+mod universal;
+mod base_datos;
+mod idiomas;
 use eframe::egui::{
     self, Align, Color32, FontId, Layout, Pos2, Rect, RichText, Sense, Stroke, Vec2,
 };
@@ -20,7 +26,9 @@ enum Page {
     Mouse,
     Headset,
     Keyboard,
+    Iluminacion,
     Macros,
+    Deteccion,
     Updates,
     Ajustes,
 }
@@ -31,7 +39,10 @@ enum ResultJob {
     Control(Result<String, String>, Devices),
     Updates(Result<Vec<String>, String>),
     Macro(Result<String, String>),
+    Texto(Result<String, String>),
+    Ratones(Result<Vec<(String, String)>, String>),
     Charge(Option<charge::Reading>, Option<charge::Reading>, bool),
+    Inventario(universal::Inventario),
 }
 
 struct Panel {
@@ -59,6 +70,37 @@ struct Panel {
     draft_command: String,
     editing: Option<usize>,
     theme_edit: theme::Theme,
+    luz_ajuste: iluminacion::Ajuste,
+    luz_dispositivos: [bool; 4],
+    luz_sincronizado: bool,
+    luz_config: iluminacion::Config,
+    luz_perfil_nombre: String,
+    bateria_ajustes: battery_voice::Ajustes,
+    vigilante_g733: battery_voice::Vigilante,
+    vigilante_g502: battery_voice::Vigilante,
+    inicio: std::time::Instant,
+    ratones_ratbag: Vec<(String, String)>,
+    raton_macro_id: String,
+    raton_perfil: u8,
+    raton_boton: u8,
+    raton_secuencia: String,
+    raton_confirmar: bool,
+    asignaciones_teclado: Vec<macros_dispositivos::AsignacionTeclado>,
+    teclado_combinacion: String,
+    teclado_macro: String,
+    sin_trabajos: bool,
+    inventario: Option<universal::Inventario>,
+    catalogo: base_datos::Catalogo,
+    catalogo_aviso: Option<String>,
+    busqueda_catalogo: String,
+    fuente_cjk: bool,
+    perfil_activo: String,
+    perfil_nombre_exportar: String,
+    perfil_exportado: String,
+    perfil_a_importar: String,
+    udev_confirmar_1: bool,
+    udev_confirmar_2: bool,
+    mostrar_bienvenida: bool,
     mouse_photo: Option<egui::TextureHandle>,
     headset_photo: Option<egui::TextureHandle>,
     keyboard_photo: Option<egui::TextureHandle>,
@@ -66,13 +108,37 @@ struct Panel {
 
 impl Panel {
     fn new(cc: &eframe::CreationContext<'_>, smoke: bool) -> Self {
+        let mut panel = Self::con_contexto(&cc.egui_ctx, smoke);
+        panel.run(&cc.egui_ctx, || {
+            ResultJob::Status(hardware::devices(), hardware::packages())
+        });
+        panel
+    }
+
+    fn con_contexto(ctx: &egui::Context, smoke: bool) -> Self {
+        idiomas::cargar();
+        let fuente_cjk = idiomas::aplicar_fuente_cjk(ctx);
         let mut visuals = egui::Visuals::dark();
         visuals.panel_fill = theme::bg();
-        visuals.override_text_color = Some(Color32::from_rgb(234, 241, 247));
+        visuals.override_text_color = Some(theme::texto());
         visuals.selection.bg_fill = Color32::from_rgb(32, 79, 81);
-        cc.egui_ctx.set_visuals(visuals);
+        ctx.set_visuals(visuals);
         let (macros, macro_error) = match macro_pad::load() { Ok(m) => (m, None), Err(e) => (Vec::new(),Some(e)) };
-        let mut panel = Self {
+        let (luz_config, luz_error) = match iluminacion::cargar() {
+            Ok(c) => (c, None),
+            Err(e) => (iluminacion::Config::default(), Some(e)),
+        };
+        let (bateria_ajustes, bateria_error) = match battery_voice::cargar_ajustes() {
+            Ok(a) => (a, None),
+            Err(e) => (battery_voice::Ajustes::default(), Some(e)),
+        };
+        let (asignaciones_teclado, teclado_error) = match macros_dispositivos::cargar_asignaciones() {
+            Ok(a) => (a, None),
+            Err(e) => (Vec::new(), Some(e)),
+        };
+        let aviso_inicial = theme::load().err().or(luz_error).or(bateria_error).or(teclado_error);
+        let (catalogo, catalogo_aviso) = base_datos::cargar();
+        let panel = Self {
             tower_ready: false,
             timeline: timeline::Editor::from_disk(),
             show_timeline: false,
@@ -82,7 +148,7 @@ impl Panel {
             devices: Devices::default(),
             packages: Vec::new(),
             result: None,
-            notice: theme::load().err().map(|e| (false, e)),
+            notice: aviso_inicial.map(|e| (false, e)),
             available: None,
             dpi: 800,
             sidetone: 0,
@@ -97,14 +163,84 @@ impl Panel {
             draft_command: String::new(),
             editing: None,
             theme_edit: theme::current(),
-            mouse_photo: photos::texture(&cc.egui_ctx, "logitech/g502-x-plus", photos::MOUSE),
-            keyboard_photo: photos::texture(&cc.egui_ctx, "newskill/serike-v2", photos::KEYBOARD),
-            headset_photo: photos::texture(&cc.egui_ctx, "logitech/g733", photos::HEADSET),
+            luz_ajuste: iluminacion::Ajuste::default(),
+            luz_dispositivos: [true, true, true, true],
+            luz_sincronizado: true,
+            luz_config,
+            luz_perfil_nombre: String::new(),
+            bateria_ajustes,
+            vigilante_g733: battery_voice::Vigilante::new(),
+            vigilante_g502: battery_voice::Vigilante::new(),
+            inicio: std::time::Instant::now(),
+            ratones_ratbag: Vec::new(),
+            raton_macro_id: String::new(),
+            raton_perfil: 0,
+            raton_boton: 4,
+            raton_secuencia: String::new(),
+            raton_confirmar: false,
+            asignaciones_teclado,
+            teclado_combinacion: String::new(),
+            teclado_macro: String::new(),
+            sin_trabajos: false,
+            inventario: None,
+            catalogo,
+            catalogo_aviso,
+            busqueda_catalogo: String::new(),
+            fuente_cjk,
+            perfil_activo: "Perfil principal".into(),
+            perfil_nombre_exportar: String::new(),
+            perfil_exportado: String::new(),
+            perfil_a_importar: String::new(),
+            udev_confirmar_1: false,
+            udev_confirmar_2: false,
+            mostrar_bienvenida: universal::bienvenida_pendiente(),
+            mouse_photo: photos::texture(ctx, "logitech/g502-x-plus", photos::MOUSE),
+            keyboard_photo: photos::texture(ctx, "newskill/serike-v2", photos::KEYBOARD),
+            headset_photo: photos::texture(ctx, "logitech/g733", photos::HEADSET),
         };
-        panel.run(&cc.egui_ctx, || {
-            ResultJob::Status(hardware::devices(), hardware::packages())
-        });
         panel
+    }
+
+    fn seleccion_luz(&self) -> Vec<iluminacion::Dispositivo> {
+        iluminacion::Dispositivo::ALL
+            .into_iter()
+            .filter(|d| self.luz_dispositivos[*d as usize])
+            .collect()
+    }
+
+    /// Avisos automáticos de batería (baja, crítica, carga completa) con
+    /// histéresis y enfriamiento; solo suenan si hay lectura real.
+    fn revisar_avisos_bateria(&mut self, ctx: &egui::Context) {
+        if self.sin_trabajos || self.result.is_some() {
+            return;
+        }
+        let ahora = self.inicio.elapsed().as_secs();
+        let ajustes = self.bateria_ajustes;
+        if self
+            .vigilante_g733
+            .debe_avisar(self.devices.headset_charge, &ajustes, ahora)
+            .is_some()
+        {
+            let lectura = self.devices.headset_charge;
+            let aviso_previo = self.notice.take();
+            self.run(ctx, move || {
+                ResultJob::Texto(battery_voice::anunciar("los G733", lectura, &ajustes))
+            });
+            self.notice = aviso_previo;
+            return;
+        }
+        if self
+            .vigilante_g502
+            .debe_avisar(self.devices.mouse_charge, &ajustes, ahora)
+            .is_some()
+        {
+            let lectura = self.devices.mouse_charge;
+            let aviso_previo = self.notice.take();
+            self.run(ctx, move || {
+                ResultJob::Texto(battery_voice::anunciar("el ratón G502", lectura, &ajustes))
+            });
+            self.notice = aviso_previo;
+        }
     }
 
     fn cancel_draft(&mut self) {
@@ -156,12 +292,28 @@ impl Panel {
                     println!("KHOS_NATIVE_UI_READY {:?}", self.devices);
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
+                self.revisar_avisos_bateria(ctx);
             }
             ResultJob::Control(r, d) => {
                 self.devices = d;
                 self.notice = Some(outcome(r));
             }
             ResultJob::Macro(r) => self.notice = Some(outcome(r)),
+            ResultJob::Texto(r) => self.notice = Some(outcome(r)),
+            ResultJob::Ratones(r) => match r {
+                Ok(lista) => {
+                    if lista.is_empty() {
+                        self.notice = Some((false, "Sin lectura: libratbag no ve ningún ratón. Conecta el G502 X PLUS por cable y revisa que ratbagd esté en marcha.".into()));
+                    } else {
+                        self.notice = Some((true, format!("libratbag ve {} ratón(es). Elige uno para asignarle la macro.", lista.len())));
+                        if self.raton_macro_id.is_empty() {
+                            self.raton_macro_id = lista[0].0.clone();
+                        }
+                    }
+                    self.ratones_ratbag = lista;
+                }
+                Err(e) => self.notice = Some((false, e)),
+            },
             ResultJob::Charge(h,m,p) => {
                 self.devices.powerplay_usb = p;
                 self.devices.headset_online = h.is_some();
@@ -178,6 +330,15 @@ impl Panel {
                     self.devices.mouse_charge = charge::Reading::default();
                     self.devices.mouse_online = self.devices.dpi.is_some();
                 }
+                self.revisar_avisos_bateria(ctx);
+            }
+            ResultJob::Inventario(inv) => {
+                let n = inv.dispositivos.len();
+                let faltan = inv.faltantes().len();
+                self.notice = Some((true, format!(
+                    "Detección terminada: {n} dispositivo(s) en el inventario, {faltan} herramienta(s) sin instalar. Lo no leído queda «Sin lectura»."
+                )));
+                self.inventario = Some(inv);
             }
             ResultJob::Updates(r) => match r {
                 Ok(items) => {
@@ -200,9 +361,27 @@ impl Panel {
             Page::Home => {
                 title(
                     ui,
-                    "Mis dispositivos",
-                    "Tus periféricos y el RGB de TITAN, en un solo panel.",
+                    idiomas::t("titulo_dispositivos"),
+                    idiomas::t("sub_dispositivos"),
                 );
+                if self.mostrar_bienvenida {
+                    box_frame().show(ui, |ui| {
+                        ui.heading(idiomas::t("bienvenido"));
+                        ui.label(idiomas::t("bienvenida_texto"));
+                        ui.label(idiomas::t("bienvenida_pasos"));
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.add_enabled(!busy, accent_button(idiomas::t("buscar_dispositivos"))).clicked() {
+                                self.run(ctx, || ResultJob::Inventario(universal::detectar_todo()));
+                            }
+                            if ui.button(idiomas::t("ir_deteccion")).clicked() { self.page = Page::Deteccion; }
+                            if ui.button(idiomas::t("entendido")).clicked() {
+                                universal::marcar_bienvenida_vista();
+                                self.mostrar_bienvenida = false;
+                            }
+                        });
+                    });
+                    ui.add_space(14.0);
+                }
                 let compact = ui.available_width() < 560.0;
                 let mut devices = |ui: &mut egui::Ui, w: f32, page| {
                     let mouse = page == Page::Mouse;
@@ -246,15 +425,29 @@ impl Panel {
                     });
                 }
                 ui.add_space(16.0);
-                if ui.button("Personalizar el escritorio · Temas TITAN").clicked() {
-                    let result = std::process::Command::new("/usr/bin/gtk-launch")
-                        .arg("org.titan.SelectorTemas")
-                        .spawn();
-                    match result {
-                        Ok(mut child) => { std::thread::spawn(move || { let _ = child.wait(); }); }
-                        Err(_) => self.notice = Some((false,"No se pudo abrir el selector de temas.".into())),
+                box_frame().show(ui, |ui| {
+                    ui.heading(idiomas::t("deteccion_universal"));
+                    match &self.inventario {
+                        Some(inv) => {
+                            ui.label(format!("{} dispositivo(s) en el inventario · {} herramienta(s) sin instalar.", inv.dispositivos.len(), inv.faltantes().len()));
+                            for d in inv.dispositivos.iter().take(6) {
+                                ui.label(format!("● {} · {} · vía {}", d.nombre, d.tipo.label(), d.via));
+                            }
+                            if inv.dispositivos.is_empty() {
+                                ui.label("Todavía no se detecta ningún dispositivo. En Detección tienes los pasos y los comandos de instalación.");
+                            }
+                        }
+                        None => {
+                            ui.label("Busca cualquier dispositivo conectado: ratones, teclados, auriculares y luces RGB, sea de la marca que sea.");
+                        }
                     }
-                }
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.add_enabled(!busy, accent_button(idiomas::t("buscar_dispositivos"))).clicked() {
+                            self.run(ctx, || ResultJob::Inventario(universal::detectar_todo()));
+                        }
+                        if ui.button(idiomas::t("ver_deteccion")).clicked() { self.page = Page::Deteccion; }
+                    });
+                });
                 ui.add_space(10.0);
                 box_frame().show(ui, |ui| {
                     ui.heading("Newskill Serike V2");
@@ -301,6 +494,9 @@ impl Panel {
                             });
                         }
                     } else { ui.label("No se detectó el controlador USB ITE de TITAN."); }
+                    if ui.button("Efectos de colores de todos los dispositivos").clicked() {
+                        self.page = Page::Iluminacion;
+                    }
                 });
             }
             Page::Mouse => {
@@ -378,6 +574,65 @@ impl Panel {
                     if ui.button("Limpiar lectura").clicked() { self.thumb_status=None; }
                     ui.small("La prueba solo escucha dentro de esta ventana. Si no se registra nada, el botón puede seguir reservado al cambio de DPI.");
                 });
+                ui.add_space(14.0);
+                box_frame().show(ui, |ui| {
+                    ui.heading("Macro en un botón del ratón");
+                    ui.label("Asigna una macro de teclas y pausas a un botón con libratbag/ratbagctl. Solo teclas y pausas caben en la memoria del ratón; clics y movimientos, no.");
+                    ui.small(RichText::new("«Sin verificar»: el G502 X PLUS puede necesitar cable y la correspondencia entre el número de botón de ratbagctl y el botón físico no está confirmada. Por eso se pide doble confirmación.").color(theme::muted()));
+                    if ui.add_enabled(!busy, egui::Button::new("Buscar ratones con libratbag")).clicked() {
+                        self.run(ctx, || ResultJob::Ratones(macros_dispositivos::listar_ratones()));
+                    }
+                    if !self.ratones_ratbag.is_empty() {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Ratón");
+                            egui::ComboBox::from_id_salt("raton_ratbag")
+                                .selected_text(if self.raton_macro_id.is_empty() { "Elige un ratón".to_string() } else { self.raton_macro_id.clone() })
+                                .show_ui(ui, |ui| {
+                                    for (id, modelo) in &self.ratones_ratbag {
+                                        ui.selectable_value(&mut self.raton_macro_id, id.clone(), format!("{modelo} ({id})"));
+                                    }
+                                });
+                        });
+                    }
+                    ui.horizontal_wrapped(|ui| {
+                        ui.add(egui::DragValue::new(&mut self.raton_perfil).range(0..=15).prefix("Perfil "));
+                        ui.add(egui::DragValue::new(&mut self.raton_boton).range(0..=31).prefix("Botón "));
+                    });
+                    ui.add(egui::TextEdit::singleline(&mut self.raton_secuencia).hint_text("Secuencia, p. ej. Ctrl+C pausa:200 Ctrl+V").char_limit(300));
+                    match macros_dispositivos::analizar_secuencia(&self.raton_secuencia) {
+                        Ok(tokens) if !self.raton_secuencia.trim().is_empty() => {
+                            ui.small(format!("Se enviará: {}", tokens.join(" ")));
+                        }
+                        Err(e) if !self.raton_secuencia.trim().is_empty() => {
+                            ui.colored_label(Color32::LIGHT_RED, e);
+                        }
+                        _ => {}
+                    }
+                    ui.checkbox(&mut self.raton_confirmar, "Confirmo que quiero escribir esta macro en el botón elegido del ratón");
+                    let puede = !busy
+                        && self.raton_confirmar
+                        && !self.raton_macro_id.is_empty()
+                        && macros_dispositivos::analizar_secuencia(&self.raton_secuencia).is_ok();
+                    if ui.add_enabled(puede, accent_button("Enviar macro al ratón")).clicked() {
+                        let id = self.raton_macro_id.clone();
+                        let perfil = self.raton_perfil;
+                        let boton = self.raton_boton;
+                        let tokens = macros_dispositivos::analizar_secuencia(&self.raton_secuencia).unwrap_or_default();
+                        self.raton_confirmar = false;
+                        self.run(ctx, move || {
+                            ResultJob::Texto(macros_dispositivos::asignar_macro_raton(&id, perfil, boton, &tokens))
+                        });
+                    }
+                    ui.add_space(8.0);
+                    if ui.add_enabled(!busy, egui::Button::new("Escuchar batería del ratón")).clicked() {
+                        let ajustes = self.bateria_ajustes;
+                        self.run(ctx, move || {
+                            let devices = hardware::devices();
+                            let result = battery_voice::anunciar("el ratón G502", devices.mouse_charge, &ajustes);
+                            ResultJob::Control(result, devices)
+                        });
+                    }
+                });
             }
             Page::Headset => {
                 title(ui, "G733", "RETORNO DE MICRÓFONO E ILUMINACIÓN");
@@ -389,13 +644,14 @@ impl Panel {
                         ui.small(format!("Tiempo estimado hasta carga completa: {n} min."));
                     }
                     if ui.add_enabled(!busy, egui::Button::new("Escuchar batería")).clicked() {
-                        self.run(ctx, || {
+                        let ajustes = self.bateria_ajustes;
+                        self.run(ctx, move || {
                             let devices = hardware::devices();
-                            let result = battery_voice::announce(devices.headset_charge);
+                            let result = battery_voice::anunciar("los G733", devices.headset_charge, &ajustes);
                             ResultJob::Control(result, devices)
                         });
                     }
-                    ui.small("El aviso indica si está cargando o si tiene un 20 % o menos. Solo suena al pulsar el botón.");
+                    ui.small("El aviso dice el porcentaje real leído; sin lectura, dice «Sin lectura». Con espeak-ng instalado lo dice con voz en español; si no, usa los WAV de Khaos.");
                     ui.add_space(14.0);
                     ui.horizontal(|ui| {
                         ui.add(egui::Slider::new(&mut self.sidetone, 0..=128).text("Retorno"));
@@ -439,6 +695,45 @@ impl Panel {
                         }
                     });
                 });
+                ui.add_space(14.0);
+                box_frame().show(ui, |ui| {
+                    ui.heading("Avisos sonoros de batería");
+                    ui.label("Valen para los G733 y para el ratón. Los avisos automáticos suenan una vez por umbral, con histéresis y enfriamiento, solo si hay lectura real.");
+                    ui.add(egui::Slider::new(&mut self.bateria_ajustes.umbral_baja, 5..=90).text("Avisar batería baja al llegar a %"));
+                    ui.add(egui::Slider::new(&mut self.bateria_ajustes.umbral_critica, 1..=89).text("Avisar batería crítica al llegar a %"));
+                    ui.add(egui::Slider::new(&mut self.bateria_ajustes.volumen, 0..=100).text("Volumen del aviso %"));
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Enfriamiento entre avisos iguales (minutos)");
+                        ui.add(egui::DragValue::new(&mut self.bateria_ajustes.enfriamiento_min).range(0..=1440));
+                    });
+                    ui.checkbox(&mut self.bateria_ajustes.avisar_carga_completa, "Avisar al completar la carga");
+                    ui.checkbox(&mut self.bateria_ajustes.voz_sintetizada, "Voz con el porcentaje exacto (espeak-ng si está instalado; si no, WAV)");
+                    if ui.button("Guardar ajustes de batería").clicked() {
+                        match battery_voice::guardar_ajustes(&self.bateria_ajustes) {
+                            Ok(()) => self.notice = Some((true, "Ajustes de batería guardados.".into())),
+                            Err(e) => self.notice = Some((false, e)),
+                        }
+                    }
+                    if let Err(e) = self.bateria_ajustes.validar() {
+                        ui.colored_label(Color32::LIGHT_RED, e);
+                    }
+                });
+                ui.add_space(14.0);
+                box_frame().show(ui, |ui| {
+                    ui.heading("Macros y acciones rápidas");
+                    ui.label("Los G733 no tienen botones para macros, así que no se les pueden asignar. En su lugar, acciones rápidas desde este panel:");
+                    ui.horizontal_wrapped(|ui| {
+                        for action in [macro_pad::Action::Pause, macro_pad::Action::Louder, macro_pad::Action::Quieter, macro_pad::Action::Mute] {
+                            if ui.add_enabled(!busy, egui::Button::new(action.label())).clicked() {
+                                let m = macro_pad::Macro { name: action.label().into(), actions: vec![macro_pad::Step::Integrada(action)] };
+                                self.run(ctx, move || ResultJob::Macro(macro_pad::run(m)));
+                            }
+                        }
+                    });
+                    if ui.button("Ir a Iluminación para los colores del G733").clicked() {
+                        self.page = Page::Iluminacion;
+                    }
+                });
             }
             Page::Keyboard => {
                 title(ui, "Serike V2", "TECLADO NEWSKILL");
@@ -459,12 +754,234 @@ impl Panel {
                     ] {
                         ui.horizontal_wrapped(|ui| { ui.code(keys); ui.label(description); });
                     }
-                    ui.label(RichText::new("KHOS no envía cambios de RGB ni asignaciones de teclas al Serike.").color(theme::muted()));
+                    ui.label(RichText::new("Khaos no escribe en el Serike: sus colores van por OpenRGB si lo detecta («Sin verificar») y las macros, por combinación de teclas de abajo.").color(theme::muted()));
                     ui.hyperlink_to("Manual oficial de Newskill", "https://cdn.shopify.com/s/files/1/0986/3498/9907/files/SerikeV2_Manual-231005-a.pdf?v=1759402890");
+                });
+                ui.add_space(14.0);
+                box_frame().show(ui, |ui| {
+                    ui.heading("Macros por combinación de teclas");
+                    ui.label("Asigna una combinación (p. ej. Ctrl+Alt+T) a una macro de escritorio de Khaos. La grabación de macros dentro del Serike V2 es «Sin verificar» (protocolo desconocido): Khaos no escribe en el teclado.");
+                    ui.small("En Hyprland la combinación se dispara con un bind que llama a Khaos; copia la línea generada en tu configuración. Khaos no toca tu configuración de Hyprland ni emite teclas a otras ventanas.");
+                    let mut quitar = None;
+                    if self.asignaciones_teclado.is_empty() {
+                        ui.label("Todavía no tienes combinaciones asignadas.");
+                    }
+                    for (i, asignacion) in self.asignaciones_teclado.iter().enumerate() {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.strong(&asignacion.combinacion);
+                            ui.label(format!("→ macro «{}»", asignacion.macro_nombre));
+                            if ui.button("Quitar").clicked() {
+                                quitar = Some(i);
+                            }
+                        });
+                        ui.code(asignacion.linea_hyprland("khos-rust"));
+                    }
+                    if let Some(i) = quitar {
+                        let mut lista = self.asignaciones_teclado.clone();
+                        lista.remove(i);
+                        match macros_dispositivos::guardar_asignaciones(&lista) {
+                            Ok(()) => self.asignaciones_teclado = lista,
+                            Err(e) => self.notice = Some((false, e)),
+                        }
+                    }
+                    ui.horizontal_wrapped(|ui| {
+                        ui.add(egui::TextEdit::singleline(&mut self.teclado_combinacion).hint_text("Combinación, p. ej. Ctrl+Alt+T").char_limit(30));
+                        egui::ComboBox::from_id_salt("teclado_macro")
+                            .selected_text(if self.teclado_macro.is_empty() { "Elige una macro".to_string() } else { self.teclado_macro.clone() })
+                            .show_ui(ui, |ui| {
+                                for m in &self.macros {
+                                    ui.selectable_value(&mut self.teclado_macro, m.name.clone(), &m.name);
+                                }
+                            });
+                    });
+                    if self.macros.is_empty() {
+                        ui.small("Primero crea una macro en la sección Macros.");
+                    }
+                    let combinacion = macros_dispositivos::validar_combinacion(&self.teclado_combinacion);
+                    if let Err(e) = &combinacion {
+                        if !self.teclado_combinacion.trim().is_empty() {
+                            ui.colored_label(Color32::LIGHT_RED, e);
+                        }
+                    }
+                    let puede = combinacion.is_ok()
+                        && !self.teclado_macro.is_empty()
+                        && self.asignaciones_teclado.len() < macros_dispositivos::MAX_ASIGNACIONES;
+                    if ui.add_enabled(puede, accent_button("Guardar combinación")).clicked() {
+                        let mut lista = self.asignaciones_teclado.clone();
+                        lista.push(macros_dispositivos::AsignacionTeclado {
+                            combinacion: combinacion.clone().unwrap_or_default(),
+                            macro_nombre: self.teclado_macro.clone(),
+                        });
+                        match macros_dispositivos::guardar_asignaciones(&lista) {
+                            Ok(()) => {
+                                self.asignaciones_teclado = lista;
+                                self.teclado_combinacion.clear();
+                                self.notice = Some((true, "Combinación guardada. Copia su línea bind en Hyprland para dispararla.".into()));
+                            }
+                            Err(e) => self.notice = Some((false, e)),
+                        }
+                    }
+                    if ui.button("Ir a Iluminación para los colores del teclado").clicked() {
+                        self.page = Page::Iluminacion;
+                    }
+                });
+            }
+
+            Page::Iluminacion => {
+                title(ui, idiomas::t("titulo_iluminacion"), idiomas::t("sub_iluminacion"));
+                box_frame().show(ui, |ui| {
+                    ui.heading("Efecto");
+                    ui.horizontal_wrapped(|ui| {
+                        for efecto in iluminacion::Efecto::ALL {
+                            ui.selectable_value(&mut self.luz_ajuste.efecto, efecto, efecto.label());
+                        }
+                    });
+                    ui.add_space(8.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Color");
+                        ui.color_edit_button_srgb(&mut self.luz_ajuste.color);
+                        ui.add(egui::Slider::new(&mut self.luz_ajuste.brillo, 0..=100).text("Brillo %"));
+                    });
+                    if self.luz_ajuste.efecto.usa_velocidad() {
+                        ui.add(egui::Slider::new(&mut self.luz_ajuste.velocidad, 0..=100).text("Velocidad %"));
+                    }
+                    ui.add_space(8.0);
+                    ui.heading("Dispositivos");
+                    for dispositivo in iluminacion::Dispositivo::ALL {
+                        ui.checkbox(
+                            &mut self.luz_dispositivos[dispositivo as usize],
+                            dispositivo.label(),
+                        );
+                        ui.small(RichText::new(dispositivo.nota_via()).color(theme::muted()));
+                    }
+                    ui.checkbox(&mut self.luz_sincronizado, "Sincronizado: el mismo efecto y color en todos los elegidos");
+                    ui.add_space(10.0);
+                    let seleccion = self.seleccion_luz();
+                    if ui
+                        .add_enabled(!busy && !seleccion.is_empty(), accent_button("Aplicar efecto"))
+                        .clicked()
+                    {
+                        let ajuste = self.luz_ajuste;
+                        self.run(ctx, move || {
+                            let resultados = iluminacion::aplicar_a(&seleccion, &ajuste);
+                            let todo_bien = resultados.iter().all(|(_, r)| r.is_ok());
+                            let texto = iluminacion::resumen(&resultados);
+                            ResultJob::Texto(if todo_bien { Ok(texto) } else { Err(texto) })
+                        });
+                    }
+                    ui.small("Cada dispositivo responde por separado: si uno no tiene vía confirmada, dirá «Sin verificar» y no se fingirá el éxito. La placa solo admite color fijo por su helper aislado.");
+                });
+                ui.add_space(14.0);
+                box_frame().show(ui, |ui| {
+                    ui.heading("Perfiles de iluminación");
+                    if self.luz_config.perfiles.is_empty() {
+                        ui.label("Todavía no tienes perfiles guardados.");
+                    }
+                    let mut aplicar_perfil = None;
+                    let mut quitar_perfil = None;
+                    for (i, perfil) in self.luz_config.perfiles.iter().enumerate() {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.strong(&perfil.nombre);
+                            ui.label(format!(
+                                "{} · {} dispositivo(s){}",
+                                perfil.ajuste.efecto.label(),
+                                perfil.seleccionados().len(),
+                                if perfil.sincronizado { " · sincronizado" } else { "" }
+                            ));
+                            if ui.add_enabled(!busy, egui::Button::new("Aplicar")).clicked() {
+                                aplicar_perfil = Some(i);
+                            }
+                            if ui.button("Quitar").clicked() {
+                                quitar_perfil = Some(i);
+                            }
+                        });
+                    }
+                    if let Some(i) = aplicar_perfil {
+                        let perfil = self.luz_config.perfiles[i].clone();
+                        self.luz_ajuste = perfil.ajuste;
+                        self.luz_dispositivos = perfil.dispositivos;
+                        self.luz_sincronizado = perfil.sincronizado;
+                        let seleccion = perfil.seleccionados();
+                        self.run(ctx, move || {
+                            let resultados = iluminacion::aplicar_a(&seleccion, &perfil.ajuste);
+                            let todo_bien = resultados.iter().all(|(_, r)| r.is_ok());
+                            let texto = iluminacion::resumen(&resultados);
+                            ResultJob::Texto(if todo_bien { Ok(texto) } else { Err(texto) })
+                        });
+                    }
+                    if let Some(i) = quitar_perfil {
+                        let mut config = self.luz_config.clone();
+                        config.perfiles.remove(i);
+                        match iluminacion::guardar(&config) {
+                            Ok(()) => self.luz_config = config,
+                            Err(e) => self.notice = Some((false, e)),
+                        }
+                    }
+                    ui.horizontal_wrapped(|ui| {
+                        ui.add(egui::TextEdit::singleline(&mut self.luz_perfil_nombre).hint_text("Nombre del perfil").char_limit(45));
+                        let puede = !self.luz_perfil_nombre.trim().is_empty()
+                            && !self.seleccion_luz().is_empty()
+                            && self.luz_config.perfiles.len() < iluminacion::MAX_PERFILES;
+                        if ui.add_enabled(puede, egui::Button::new("Guardar perfil actual")).clicked() {
+                            let mut config = self.luz_config.clone();
+                            config.perfiles.push(iluminacion::Perfil {
+                                nombre: self.luz_perfil_nombre.trim().into(),
+                                ajuste: self.luz_ajuste,
+                                dispositivos: self.luz_dispositivos,
+                                sincronizado: self.luz_sincronizado,
+                            });
+                            match iluminacion::guardar(&config) {
+                                Ok(()) => {
+                                    self.luz_config = config;
+                                    self.luz_perfil_nombre.clear();
+                                    self.notice = Some((true, "Perfil de iluminación guardado.".into()));
+                                }
+                                Err(e) => self.notice = Some((false, e)),
+                            }
+                        }
+                    });
+                    ui.add_space(8.0);
+                    let mut apagar = self.luz_config.apagar_al_cerrar;
+                    if ui.checkbox(&mut apagar, "Apagar las luces de los dispositivos elegidos al cerrar Khaos").changed() {
+                        let mut config = self.luz_config.clone();
+                        config.apagar_al_cerrar = apagar;
+                        match iluminacion::guardar(&config) {
+                            Ok(()) => self.luz_config = config,
+                            Err(e) => self.notice = Some((false, e)),
+                        }
+                    }
+                    ui.small("Solo si lo activas tú. Al cerrar se envía «Apagado» a los dispositivos marcados arriba.");
+                });
+                ui.add_space(14.0);
+                box_frame().show(ui, |ui| {
+                    ui.heading("Placa base y zonas RGB");
+                    ui.label(self.extras.board.as_deref().unwrap_or("Placa no identificada"));
+                    ui.label(if self.extras.tower {
+                        "Controlador ITE 048d:5702 detectado. El color fijo va por el helper aislado; las zonas solo se conocen si el OpenRGB del sistema expone la placa."
+                    } else {
+                        "No se detecta el controlador ITE 048d:5702."
+                    });
+                    if ui.add_enabled(!busy, egui::Button::new("Consultar zonas que expone OpenRGB")).clicked() {
+                        self.run(ctx, || {
+                            ResultJob::Texto(match iluminacion::zonas_placa() {
+                                Ok(zonas) => Ok(format!("Zonas RGB de la placa según OpenRGB: {}", zonas.join(", "))),
+                                Err(e) => Err(e),
+                            })
+                        });
+                    }
+                    ui.small("Sin tocar BIOS ni firmware: solo iluminación.");
                 });
             }
             Page::Macros => {
-                title(ui, "Macros", "PERSONALIZAR EN KHOS");
+                title(ui, idiomas::t("titulo_macros"), idiomas::t("sub_macros"));
+                box_frame().show(ui, |ui| {
+                    ui.heading("Macros por dispositivo");
+                    ui.label("Ratón G502 X PLUS: macro de teclas en un botón, desde la sección Ratón (ratbagctl, doble confirmación, «Sin verificar»).");
+                    ui.label("Teclado Serike V2: combinaciones de teclas desde la sección Teclado; dentro del teclado, «Sin verificar».");
+                    ui.label("Auriculares G733: sin macros (no tiene botones); acciones rápidas desde la sección Auriculares.");
+                    ui.small("El editor de abajo es el simulador local seguro: nunca emite entrada real a otras ventanas.");
+                });
+                ui.add_space(12.0);
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut self.show_timeline,false,"Acciones de escritorio");
                     ui.selectable_value(&mut self.show_timeline,true,"Editor de ratón y teclado");
@@ -601,8 +1118,90 @@ impl Panel {
                 ui.add_space(10.0);
                 ui.label(RichText::new("Se ejecutan desde KHOS. No se asignan a teclas ni botones del hardware.").color(theme::muted()));
             }
+            Page::Deteccion => self.pagina_deteccion(ui, ctx, busy),
             Page::Ajustes => {
-                title(ui, "Ajustes", "COLORES DE KHOS");
+                title(ui, idiomas::t("titulo_ajustes"), idiomas::t("sub_ajustes"));
+                box_frame().show(ui, |ui| {
+                    ui.heading(idiomas::t("idioma"));
+                    ui.horizontal_wrapped(|ui| {
+                        for idioma in idiomas::Idioma::ALL {
+                            if ui
+                                .selectable_label(idiomas::actual() == idioma, idioma.nombre())
+                                .clicked()
+                            {
+                                match idiomas::guardar(idioma) {
+                                    Ok(()) => {
+                                        self.notice = Some((true, format!("{}: {}", idiomas::t("idioma"), idioma.nombre())));
+                                    }
+                                    Err(e) => self.notice = Some((false, e)),
+                                }
+                            }
+                        }
+                    });
+                    ui.small(idiomas::t("idioma_nota"));
+                    if !self.fuente_cjk {
+                        ui.colored_label(Color32::LIGHT_RED, idiomas::t("fuente_cjk_falta"));
+                    }
+                });
+                ui.add_space(14.0);
+                box_frame().show(ui, |ui| {
+                    ui.heading(idiomas::t("personalizacion"));
+                    ui.label(idiomas::t("acento"));
+                    ui.horizontal_wrapped(|ui| {
+                        for (nombre, color) in theme::ACENTOS {
+                            let boton = egui::Button::new("   ")
+                                .fill(Color32::from_rgb(color[0], color[1], color[2]))
+                                .rounding(8.0);
+                            if ui.add(boton).on_hover_text(nombre).clicked() {
+                                self.theme_edit.accent = color;
+                            }
+                        }
+                        ui.color_edit_button_srgb(&mut self.theme_edit.accent);
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.button(idiomas::t("modo_oscuro")).clicked() {
+                            let densidad = self.theme_edit.densidad;
+                            let icono = self.theme_edit.icono_acento;
+                            self.theme_edit = theme::Theme { densidad, icono_acento: icono, ..theme::DEFAULT };
+                        }
+                        if ui.button(idiomas::t("modo_claro")).clicked() {
+                            let densidad = self.theme_edit.densidad;
+                            let icono = self.theme_edit.icono_acento;
+                            let acento = self.theme_edit.accent;
+                            self.theme_edit = theme::Theme { densidad, icono_acento: icono, accent: acento, ..theme::CLARO };
+                        }
+                    });
+                    ui.add(egui::Slider::new(&mut self.theme_edit.densidad, 80..=130)
+                        .text(idiomas::t("densidad")));
+                    ui.add_space(8.0);
+                    ui.label(idiomas::t("icono"));
+                    ui.horizontal(|ui| {
+                        let (rect, _) = ui.allocate_exact_size(Vec2::splat(52.0), Sense::hover());
+                        dibujar_icono_khaos(ui.painter(), rect);
+                        ui.vertical(|ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                for (nombre, color) in theme::ACENTOS {
+                                    let boton = egui::Button::new("   ")
+                                        .fill(Color32::from_rgb(color[0], color[1], color[2]))
+                                        .rounding(8.0);
+                                    if ui.add(boton).on_hover_text(nombre).clicked() {
+                                        self.theme_edit.icono_acento = color;
+                                    }
+                                }
+                                ui.color_edit_button_srgb(&mut self.theme_edit.icono_acento);
+                                if ui.button("Original").clicked() {
+                                    self.theme_edit.icono_acento = theme::DEFAULT.icono_acento;
+                                }
+                            });
+                            ui.small(idiomas::t("icono_original"));
+                        });
+                    });
+                    if self.theme_edit != theme::current() {
+                        theme::set(self.theme_edit);
+                    }
+                    ui.small("Los cambios se ven al momento; pulsa «Guardar colores» abajo para conservarlos.");
+                });
+                ui.add_space(14.0);
                 box_frame().show(ui, |ui| {
                     ui.heading("Colores de la interfaz");
                     ui.label("Los cambios se ven al momento. Pulsa Guardar para conservarlos al reabrir KHOS.");
@@ -612,7 +1211,8 @@ impl Panel {
                             ("Fondo", &mut self.theme_edit.bg),
                             ("Barra lateral", &mut self.theme_edit.nav),
                             ("Tarjetas", &mut self.theme_edit.card),
-                            ("Acento (botones y resaltados)", &mut self.theme_edit.accent),
+                            ("Acento Khaos (botones y resaltados)", &mut self.theme_edit.accent),
+                            ("Segundo acento (degradados)", &mut self.theme_edit.accent2),
                             ("Texto secundario", &mut self.theme_edit.muted),
                         ] {
                             ui.label(texto);
@@ -625,13 +1225,13 @@ impl Panel {
                     }
                     ui.add_space(10.0);
                     ui.horizontal(|ui| {
-                        if ui.button("Guardar colores").clicked() {
+                        if ui.button(idiomas::t("guardar_colores")).clicked() {
                             match theme::save(self.theme_edit, &theme::presets()) {
                                 Ok(()) => self.notice = Some((true, "Colores guardados.".into())),
                                 Err(e) => self.notice = Some((false, e)),
                             }
                         }
-                        if ui.button("Restaurar colores de fábrica").clicked() {
+                        if ui.button(idiomas::t("restaurar_fabrica")).clicked() {
                             self.theme_edit = theme::DEFAULT;
                         }
                     });
@@ -639,11 +1239,14 @@ impl Panel {
                 ui.add_space(14.0);
                 box_frame().show(ui, |ui| {
                     ui.heading("Luces de los periféricos");
-                    ui.label("El color de la torre se cambia desde Dispositivos. Las luces del G733 y del G502 X Plus no tienen un método verificado en KHOS, así que no se pueden cambiar desde aquí.");
+                    ui.label("Los efectos de colores de ratón, teclado, auriculares y placa están en la sección Iluminación, con perfiles y sincronización. Lo no probado en tu hardware va marcado «Sin verificar».");
+                    if ui.button("Ir a Iluminación").clicked() {
+                        self.page = Page::Iluminacion;
+                    }
                 });
             }
             Page::Updates => {
-                title(ui, "Actualizaciones", "HERRAMIENTAS DE CACHYOS");
+                title(ui, idiomas::t("titulo_actualizaciones"), idiomas::t("sub_actualizaciones"));
                 box_frame().show(ui, |ui| {
                     ui.heading("Versiones instaladas");
                     for p in &self.packages { ui.monospace(p); }
@@ -700,16 +1303,32 @@ fn outcome(r: Result<String, String>) -> (bool, String) {
 fn box_frame() -> egui::Frame {
     egui::Frame::none()
         .fill(theme::card())
-        .rounding(10.0)
+        .rounding(14.0)
+        .stroke(Stroke::new(1.0_f32, theme::borde()))
         .inner_margin(16.0)
 }
 fn accent_button(label: &str) -> egui::Button<'_> {
     egui::Button::new(RichText::new(label).strong().color(theme::bg())).fill(theme::accent())
 }
 fn title(ui: &mut egui::Ui, text: &str, sub: &str) {
-    ui.label(RichText::new(text).size(41.0).strong());
-    ui.label(RichText::new(sub).color(theme::muted()).size(14.0));
-    ui.add_space(21.0);
+    ui.horizontal(|ui| {
+        let (barra, _) = ui.allocate_exact_size(Vec2::new(5.0, 52.0), Sense::hover());
+        for i in 0..10 {
+            let t = i as f32 / 9.0;
+            let y0 = barra.min.y + barra.height() * t;
+            let y1 = barra.min.y + barra.height() * ((i + 1) as f32 / 10.0);
+            ui.painter().rect_filled(
+                Rect::from_min_max(Pos2::new(barra.min.x, y0), Pos2::new(barra.max.x, y1)),
+                2.5,
+                theme::mezcla(theme::accent(), theme::accent2(), t),
+            );
+        }
+        ui.vertical(|ui| {
+            ui.label(RichText::new(text).size(38.0).strong().color(theme::texto()));
+            ui.label(RichText::new(sub).color(theme::muted()).size(13.0));
+        });
+    });
+    ui.add_space(18.0);
 }
 
 fn device_tile(
@@ -725,144 +1344,651 @@ fn device_tile(
     let (rect, hit) = ui.allocate_exact_size(Vec2::new(w, 270.0), Sense::click());
     let p = ui.painter_at(rect);
     let active = hit.hovered() || hit.has_focus();
-    p.rect_filled(
-        rect,
-        11.0,
-        if active {
-            Color32::from_rgb(38, 53, 61)
-        } else {
-            theme::card()
-        },
-    );
+    // Tarjeta grafito con degradado sutil propio (acento -> violeta).
+    p.rect_filled(rect, 14.0, theme::card());
+    for i in 0..48 {
+        let t = i as f32 / 47.0;
+        let y0 = rect.min.y + rect.height() * t;
+        let y1 = rect.min.y + rect.height() * ((i + 1) as f32 / 48.0);
+        let color = theme::mezcla(
+            theme::card(),
+            theme::mezcla(theme::accent(), theme::accent2(), t),
+            0.07 * (1.0 - t),
+        );
+        p.rect_filled(
+            Rect::from_min_max(Pos2::new(rect.min.x + 2.0, y0), Pos2::new(rect.max.x - 2.0, y1)),
+            12.0,
+            color,
+        );
+    }
     p.rect_stroke(
         rect,
-        11.0,
-        Stroke::new(
-            1.0_f32,
-            if active {
-                theme::accent()
-            } else {
-                Color32::from_rgb(48, 62, 70)
-            },
-        ),
+        14.0,
+        Stroke::new(1.5_f32, if active { theme::accent() } else { theme::borde() }),
     );
+    // Barra superior con el degradado de identidad Khaos.
+    for i in 0..24 {
+        let t = i as f32 / 23.0;
+        let x0 = rect.min.x + 14.0 + (rect.width() - 28.0) * t;
+        let x1 = rect.min.x + 14.0 + (rect.width() - 28.0) * ((i + 1) as f32 / 24.0);
+        p.rect_filled(
+            Rect::from_min_max(Pos2::new(x0, rect.min.y + 3.0), Pos2::new(x1, rect.min.y + 6.0)),
+            1.5,
+            theme::mezcla(theme::accent(), theme::accent2(), t),
+        );
+    }
     let anchor = rect.left_top();
     let t = |x, y| anchor + Vec2::new(x, y);
-    let battery_text = if on {
-        format!("●  {}  ·  {}", battery(charge), state.label())
-    } else {
-        "○   Sin lectura".into()
-    };
+    // Pastilla de estado de conexión.
+    let estado_texto = if on { idiomas::t("conectado") } else { idiomas::t("sin_lectura") };
+    let pastilla = Rect::from_min_size(t(16.0, 16.0), Vec2::new(118.0, 24.0));
+    p.rect_filled(pastilla, 12.0, theme::bg());
+    p.rect_stroke(
+        pastilla,
+        12.0,
+        Stroke::new(1.0_f32, if on { theme::accent() } else { theme::borde() }),
+    );
     p.text(
-        t(18.0, 17.0),
-        egui::Align2::LEFT_TOP,
-        battery_text,
-        FontId::proportional(14.0),
+        pastilla.center(),
+        egui::Align2::CENTER_CENTER,
+        estado_texto,
+        FontId::proportional(12.5),
         if on { theme::accent() } else { theme::muted() },
     );
-    if let Some(photo) = photo {
-        let scale = (w.min(252.0) / photo.size_vec2().x).min(154.0 / photo.size_vec2().y);
-        let image_rect = Rect::from_center_size(
-            rect.center_top() + Vec2::new(0.0, 104.0),
-            photo.size_vec2() * scale,
-        );
-        let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
-        p.image(photo.id(), image_rect, uv, Color32::WHITE);
+    // Anillo de batería arriba a la derecha.
+    let centro_anillo = Pos2::new(rect.max.x - 40.0, rect.min.y + 40.0);
+    p.circle_stroke(centro_anillo, 24.0, Stroke::new(5.0_f32, theme::borde()));
+    if let Some(nivel) = charge.filter(|_| on) {
+        let fraccion = (nivel.min(100) as f32) / 100.0;
+        let pasos = (fraccion * 40.0).ceil() as usize;
+        let puntos: Vec<Pos2> = (0..=pasos)
+            .map(|i| {
+                let angulo = -std::f32::consts::FRAC_PI_2
+                    + std::f32::consts::TAU * fraccion * (i as f32 / pasos.max(1) as f32);
+                Pos2::new(
+                    centro_anillo.x + 24.0 * angulo.cos(),
+                    centro_anillo.y + 24.0 * angulo.sin(),
+                )
+            })
+            .collect();
+        let color_anillo = if nivel <= 20 {
+            Color32::from_rgb(255, 107, 107)
+        } else {
+            theme::accent()
+        };
+        p.add(egui::Shape::line(puntos, Stroke::new(5.0_f32, color_anillo)));
         p.text(
-            rect.center_top() + Vec2::new(0.0, 177.0),
-            egui::Align2::CENTER_TOP,
-            "Foto oficial · negro de referencia",
-            FontId::proportional(11.0),
-            theme::muted(),
+            centro_anillo,
+            egui::Align2::CENTER_CENTER,
+            format!("{nivel}%"),
+            FontId::proportional(12.0),
+            Color32::WHITE,
         );
     } else {
         p.text(
-            rect.center_top() + Vec2::new(0.0, 98.0),
+            centro_anillo,
             egui::Align2::CENTER_CENTER,
-            "Imagen no disponible",
+            "—",
             FontId::proportional(14.0),
             theme::muted(),
         );
     }
+    if let Some(photo) = photo {
+        let scale = (w.min(252.0) / photo.size_vec2().x).min(130.0 / photo.size_vec2().y);
+        let image_rect = Rect::from_center_size(
+            rect.center_top() + Vec2::new(0.0, 118.0),
+            photo.size_vec2() * scale,
+        );
+        let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+        p.image(photo.id(), image_rect, uv, Color32::WHITE);
+    } else {
+        let icono = Rect::from_center_size(
+            rect.center_top() + Vec2::new(0.0, 118.0),
+            Vec2::splat(92.0),
+        );
+        icono_generico(&p, icono, universal::Tipo::Otro);
+    }
     p.text(
-        t(17.0, 194.0),
+        t(18.0, 196.0),
         egui::Align2::LEFT_TOP,
         kind,
         FontId::proportional(11.0),
+        theme::accent(),
+    );
+    p.text(
+        t(18.0, 211.0),
+        egui::Align2::LEFT_TOP,
+        name,
+        FontId::proportional(28.0),
+        theme::texto(),
+    );
+    p.text(
+        t(18.0, 243.0),
+        egui::Align2::LEFT_TOP,
+        format!("{} {} · {}", idiomas::t("bateria"), battery(charge), state.label()),
+        FontId::proportional(12.5),
         theme::muted(),
     );
     p.text(
-        t(17.0, 209.0),
-        egui::Align2::LEFT_TOP,
-        name,
-        FontId::proportional(29.0),
-        Color32::WHITE,
-    );
-    p.text(
-        t(w - 18.0, 227.0),
+        t(w - 20.0, 226.0),
         egui::Align2::RIGHT_TOP,
         "›",
-        FontId::proportional(28.0),
+        FontId::proportional(30.0),
         theme::accent(),
     );
     hit.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name));
     hit.clicked()
 }
 
-impl eframe::App for Panel {
-    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+impl Panel {
+    /// Detección universal, herramientas, permisos, perfiles
+    /// exportables y catálogo consultable de dispositivos.
+    fn pagina_deteccion(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, busy: bool) {
+        title(
+            ui,
+            idiomas::t("titulo_deteccion"),
+            idiomas::t("sub_deteccion"),
+        );
+        box_frame().show(ui, |ui| {
+            ui.heading(idiomas::t("buscar_dispositivos"));
+            ui.label("Khaos cruza lo que ven OpenRGB, libratbag, HeadsetControl y el kernel con su base de datos. Solo se muestran capacidades que cada herramienta declara; lo demás queda «Sin verificar».");
+            if ui.add_enabled(!busy, accent_button(idiomas::t("buscar_dispositivos"))).clicked() {
+                self.run(ctx, || ResultJob::Inventario(universal::detectar_todo()));
+            }
+            match &self.inventario {
+                None => {
+                    ui.label("Todavía no se ha buscado en esta sesión.");
+                }
+                Some(inv) => {
+                    for aviso in &inv.avisos {
+                        ui.small(RichText::new(aviso).color(theme::muted()));
+                    }
+                    if inv.dispositivos.is_empty() {
+                        ui.heading(idiomas::t("sin_dispositivos"));
+                        for paso in inv.pasos_sin_hardware() {
+                            ui.label(format!("• {paso}"));
+                        }
+                    }
+                    let dispositivos = inv.dispositivos.clone();
+                    for d in &dispositivos {
+                        ui.add_space(8.0);
+                        egui::Frame::none()
+                            .fill(theme::bg())
+                            .rounding(10.0)
+                            .stroke(Stroke::new(1.0_f32, theme::borde()))
+                            .inner_margin(12.0)
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    let (rect, _) =
+                                        ui.allocate_exact_size(Vec2::splat(40.0), Sense::hover());
+                                    icono_generico(ui.painter(), rect, d.tipo);
+                                    ui.vertical(|ui| {
+                                        ui.strong(&d.nombre);
+                                        ui.small(format!(
+                                            "{} · vía {}{}",
+                                            d.tipo.label(),
+                                            d.via,
+                                            d.bateria
+                                                .map(|b| format!(" · batería {b} %"))
+                                                .unwrap_or_else(|| " · batería sin lectura".into())
+                                        ));
+                                    });
+                                });
+                                for capacidad in &d.capacidades {
+                                    ui.label(format!("✓ {capacidad}"));
+                                }
+                                ui.small(RichText::new(&d.detalle).color(theme::muted()));
+                                match base_datos::cruzar(&self.catalogo, &d.nombre, &d.detalle) {
+                                    Some(entrada) => {
+                                        ui.small(
+                                            RichText::new(format!(
+                                                "En el catálogo Khaos: {} · vías {} · {}",
+                                                entrada.nombre_completo(),
+                                                entrada.vias.join(", "),
+                                                entrada.notas
+                                            ))
+                                            .color(theme::accent()),
+                                        );
+                                    }
+                                    None => {
+                                        ui.small(RichText::new(
+                                            "No está en el catálogo Khaos todavía: tarjeta genérica honesta con lo detectado. Lo que falte (luces, macros, memoria) depende de que OpenRGB, libratbag o HeadsetControl lo soporten.",
+                                        ).color(theme::muted()));
+                                    }
+                                }
+                            });
+                    }
+                }
+            }
+        });
+        ui.add_space(14.0);
+        box_frame().show(ui, |ui| {
+            ui.heading(idiomas::t("herramientas"));
+            ui.label("Khaos no instala nada por su cuenta: copia el comando de tu distribución y ejecútalo tú.");
+            let herramientas = self
+                .inventario
+                .as_ref()
+                .map(|inv| inv.herramientas.clone())
+                .unwrap_or_else(universal::herramientas);
+            for h in &herramientas {
+                ui.add_space(6.0);
+                if h.instalada {
+                    ui.label(format!("● {} instalado · {}", h.nombre, h.para_que));
+                } else {
+                    ui.label(format!("○ {} no está instalado", h.nombre));
+                    ui.small(h.aviso_falta());
+                    ui.horizontal_wrapped(|ui| {
+                        for (distro, comando) in [
+                            ("Arch/CachyOS", h.comando_arch),
+                            ("Debian/Ubuntu", h.comando_debian),
+                            ("Fedora", h.comando_fedora),
+                        ] {
+                            if ui.button(format!("Copiar ({distro})")).clicked() {
+                                ui.ctx().copy_text(comando.to_string());
+                                self.notice = Some((true, format!("Comando copiado: {comando}")));
+                            }
+                        }
+                    });
+                }
+            }
+        });
+        ui.add_space(14.0);
+        box_frame().show(ui, |ui| {
+            ui.heading(idiomas::t("memoria_integrada"));
+            ui.label(base_datos::NOTA_MEMORIA_INTEGRADA);
+            ui.small("Ejemplo: el G502 HERO guarda sus perfiles en el propio ratón. Léelos aquí con libratbag; para escribir una macro en un botón onboard usa la sección Ratón, con doble confirmación. Nunca se simula una escritura.");
+            if ui.add_enabled(!busy, egui::Button::new("Buscar ratones con libratbag")).clicked() {
+                self.run(ctx, || ResultJob::Ratones(macros_dispositivos::listar_ratones()));
+            }
+            let ratones = self.ratones_ratbag.clone();
+            for (id, modelo) in &ratones {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(format!("{modelo} ({id})"));
+                    if ui.add_enabled(!busy, egui::Button::new("Leer memoria integrada")).clicked() {
+                        let id = id.clone();
+                        self.run(ctx, move || {
+                            ResultJob::Texto(
+                                base_datos::leer_memoria_integrada(&id).map(|info| {
+                                    format!(
+                                        "{}: {} perfil(es) onboard [{}], {} botón(es) y {} resolución(es) declaradas por libratbag.",
+                                        if info.modelo.is_empty() { "Ratón" } else { &info.modelo },
+                                        info.perfiles.len(),
+                                        info.perfiles.join(" · "),
+                                        info.botones,
+                                        info.resoluciones.len()
+                                    )
+                                }),
+                            )
+                        });
+                    }
+                });
+            }
+            if ratones.is_empty() {
+                ui.small("Sin ratones de libratbag todavía: conecta el ratón por cable y busca. Hasta entonces, «Sin lectura».");
+            }
+        });
+        ui.add_space(14.0);
+        box_frame().show(ui, |ui| {
+            ui.heading(idiomas::t("permisos_udev"));
+            ui.label("Si una herramienta ve el dispositivo pero no puede leerlo, suelen faltar permisos. Estas reglas dan acceso a tu sesión; revísalas antes de instalarlas. Khaos no escribe en /etc sin tu doble confirmación y el diálogo del sistema pide la contraseña (Khaos nunca la pide ni la guarda).");
+            ui.code(universal::REGLAS_UDEV);
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Copiar reglas udev").clicked() {
+                    ui.ctx().copy_text(universal::REGLAS_UDEV.to_string());
+                    self.notice = Some((true, format!(
+                        "Reglas copiadas. Guárdalas en {} y recarga udev.",
+                        universal::RUTA_REGLAS_UDEV
+                    )));
+                }
+            });
+            ui.checkbox(&mut self.udev_confirmar_1, "He leído las reglas y quiero instalarlas");
+            ui.checkbox(&mut self.udev_confirmar_2, "Confirmo escribir en /etc/udev/rules.d/60-khaos.rules");
+            let puede = !busy && self.udev_confirmar_1 && self.udev_confirmar_2;
+            if ui.add_enabled(puede, accent_button("Instalar reglas udev")).clicked() {
+                self.udev_confirmar_1 = false;
+                self.udev_confirmar_2 = false;
+                self.run(ctx, || ResultJob::Texto(universal::instalar_reglas_udev(true)));
+            }
+        });
+        ui.add_space(14.0);
+        box_frame().show(ui, |ui| {
+            ui.heading(idiomas::t("perfil_exportable"));
+            ui.label("Exporta iluminación, macros y combinaciones de teclado a JSON para compartirlo o guardarlo. Al importar se valida todo antes de aplicar nada.");
+            ui.horizontal_wrapped(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut self.perfil_nombre_exportar)
+                    .hint_text("Nombre del perfil")
+                    .char_limit(45));
+                if ui.button(idiomas::t("exportar_perfil")).clicked() {
+                    let nombre = if self.perfil_nombre_exportar.trim().is_empty() {
+                        self.perfil_activo.clone()
+                    } else {
+                        self.perfil_nombre_exportar.trim().to_string()
+                    };
+                    match universal::exportar_perfil(
+                        &nombre,
+                        &self.luz_config,
+                        &self.macros,
+                        &self.asignaciones_teclado,
+                    ) {
+                        Ok(texto) => {
+                            self.perfil_exportado = texto;
+                            self.notice = Some((true, "Perfil exportado: cópialo de la caja de abajo.".into()));
+                        }
+                        Err(e) => self.notice = Some((false, e)),
+                    }
+                }
+                if ui.add_enabled(!self.perfil_exportado.is_empty(), egui::Button::new("Copiar perfil exportado")).clicked() {
+                    ui.ctx().copy_text(self.perfil_exportado.clone());
+                    self.notice = Some((true, "Perfil copiado al portapapeles.".into()));
+                }
+            });
+            if !self.perfil_exportado.is_empty() {
+                ui.add(egui::TextEdit::multiline(&mut self.perfil_exportado)
+                    .desired_rows(6)
+                    .desired_width(f32::INFINITY));
+            }
+            ui.add_space(8.0);
+            ui.label("Importar: pega aquí un perfil de Khaos y pulsa Importar. Sustituye iluminación, macros y combinaciones actuales tras validar.");
+            ui.add(egui::TextEdit::multiline(&mut self.perfil_a_importar)
+                .hint_text("Pega el JSON del perfil")
+                .desired_rows(6)
+                .desired_width(f32::INFINITY));
+            if ui.add_enabled(!self.perfil_a_importar.trim().is_empty(), accent_button(idiomas::t("importar_perfil"))).clicked() {
+                match universal::importar_perfil(&self.perfil_a_importar) {
+                    Ok(perfil) => {
+                        let resultado = iluminacion::guardar(&perfil.iluminacion)
+                            .and_then(|()| macro_pad::save(&perfil.macros))
+                            .and_then(|()| {
+                                macros_dispositivos::guardar_asignaciones(&perfil.teclado)
+                            });
+                        match resultado {
+                            Ok(()) => {
+                                self.perfil_activo = perfil.nombre.clone();
+                                self.luz_config = perfil.iluminacion;
+                                self.macros = perfil.macros;
+                                self.asignaciones_teclado = perfil.teclado;
+                                self.perfil_a_importar.clear();
+                                self.notice = Some((true, format!(
+                                    "Perfil «{}» importado y activo.",
+                                    self.perfil_activo
+                                )));
+                            }
+                            Err(e) => self.notice = Some((false, e)),
+                        }
+                    }
+                    Err(e) => self.notice = Some((false, e)),
+                }
+            }
+        });
+        ui.add_space(14.0);
+        box_frame().show(ui, |ui| {
+            ui.heading(idiomas::t("catalogo"));
+            ui.label(format!(
+                "{} dispositivos · base de datos {} · actualizable sin recompilar en ~/.config/khos-rust/dispositivos.json",
+                self.catalogo.entradas.len(),
+                self.catalogo.origen
+            ));
+            if let Some(aviso) = &self.catalogo_aviso {
+                ui.colored_label(Color32::LIGHT_RED, aviso);
+            }
+            ui.label("Consulta antes de comprar o conectar: qué vías lo controlan en Linux y qué capacidades constan. Lo marcado «Sin verificar» no está probado en hardware real por Khaos.");
+            ui.add(egui::TextEdit::singleline(&mut self.busqueda_catalogo)
+                .hint_text(idiomas::t("buscar_catalogo_hint"))
+                .desired_width(f32::INFINITY)
+                .char_limit(60));
+            let resultados: Vec<base_datos::Entrada> =
+                base_datos::buscar(&self.catalogo, &self.busqueda_catalogo)
+                    .into_iter()
+                    .cloned()
+                    .collect();
+            ui.small(format!("{} {}", resultados.len(), idiomas::t("resultados")));
+            for entrada in &resultados {
+                ui.add_space(8.0);
+                egui::Frame::none()
+                    .fill(theme::bg())
+                    .rounding(10.0)
+                    .stroke(Stroke::new(1.0_f32, theme::borde()))
+                    .inner_margin(12.0)
+                    .show(ui, |ui| {
+                        ui.strong(entrada.nombre_completo());
+                        ui.small(format!(
+                            "{} · USB {} · vías: {}",
+                            entrada.tipo_label(),
+                            entrada.vid_pid.as_deref().unwrap_or("Sin verificar"),
+                            entrada.vias.join(", ")
+                        ));
+                        for c in &entrada.capacidades {
+                            ui.label(format!(
+                                "{} {}{}",
+                                if c.conocido { "✓" } else { "?" },
+                                c.capacidad.label(),
+                                if c.conocido { "" } else { " · Sin verificar" }
+                            ));
+                        }
+                        ui.small(RichText::new(&entrada.notas).color(theme::muted()));
+                    });
+            }
+            if resultados.is_empty() {
+                ui.label("Nada en el catálogo con esa búsqueda. Que no esté no significa que no funcione: búscalo en Detección conectado y Khaos mostrará lo que las herramientas declaren.");
+            }
+        });
+    }
+}
+
+/// Icono propio de Khaos dibujado tal cual es khos.svg (archivo intacto):
+/// cuadrado redondeado oscuro con la K en turquesa.
+fn dibujar_icono_khaos(p: &egui::Painter, rect: Rect) {
+    // Icono original de Khaos tal cual; solo el color del trazo puede
+    // personalizarse (por defecto, el turquesa original de khos.svg).
+    let fondo = Color32::from_rgb(16, 29, 38);
+    let trazo = theme::icono_acento();
+    p.rect_filled(rect, rect.width() * 0.2, fondo);
+    p.rect_stroke(rect, rect.width() * 0.2, Stroke::new(2.0_f32, trazo));
+    let x = |f: f32| rect.min.x + rect.width() * f;
+    let y = |f: f32| rect.min.y + rect.height() * f;
+    let ancho = (rect.width() * 0.085).max(2.0);
+    let linea = |a: Pos2, b: Pos2| p.line_segment([a, b], Stroke::new(ancho, trazo));
+    // M43 32v64 · M86 34L53 64l36 32 sobre viewBox 128.
+    linea(Pos2::new(x(43.0 / 128.0), y(32.0 / 128.0)), Pos2::new(x(43.0 / 128.0), y(96.0 / 128.0)));
+    linea(Pos2::new(x(86.0 / 128.0), y(34.0 / 128.0)), Pos2::new(x(53.0 / 128.0), y(64.0 / 128.0)));
+    linea(Pos2::new(x(53.0 / 128.0), y(64.0 / 128.0)), Pos2::new(x(89.0 / 128.0), y(96.0 / 128.0)));
+}
+
+/// Icono de ventana: la misma K de khos.svg rasterizada, sin cambiar
+/// el diseño del icono del proyecto.
+fn icono_ventana_khaos() -> egui::IconData {
+    const N: usize = 128;
+    let mut rgba = vec![0u8; N * N * 4];
+    let distancia_segmento = |px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32| {
+        let (dx, dy) = (bx - ax, by - ay);
+        let t = (((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+        let (cx, cy) = (ax + t * dx, ay + t * dy);
+        ((px - cx).powi(2) + (py - cy).powi(2)).sqrt()
+    };
+    for py in 0..N {
+        for px in 0..N {
+            let (x, y) = (px as f32, py as f32);
+            // Cuadrado redondeado x/y 3..125, radio 26 (khos.svg).
+            let (cx, cy) = (x.clamp(29.0, 99.0), y.clamp(29.0, 99.0));
+            let dentro = (x - cx).powi(2) + (y - cy).powi(2) <= 26.0f32.powi(2)
+                && (3.0..=125.0).contains(&x)
+                && (3.0..=125.0).contains(&y);
+            if !dentro {
+                continue;
+            }
+            let borde = (x - cx).powi(2) + (y - cy).powi(2) > 22.0f32.powi(2)
+                || x < 7.0 || x > 121.0 || y < 7.0 || y > 121.0;
+            let k = distancia_segmento(x, y, 43.0, 32.0, 43.0, 96.0) <= 5.5
+                || distancia_segmento(x, y, 86.0, 34.0, 53.0, 64.0) <= 5.5
+                || distancia_segmento(x, y, 53.0, 64.0, 89.0, 96.0) <= 5.5;
+            let color: [u8; 4] = if borde || k {
+                [112, 237, 216, 255]
+            } else {
+                [16, 29, 38, 255]
+            };
+            let i = (py * N + px) * 4;
+            rgba[i..i + 4].copy_from_slice(&color);
+        }
+    }
+    egui::IconData {
+        rgba,
+        width: N as u32,
+        height: N as u32,
+    }
+}
+
+/// Iconos genéricos propios por tipo de dispositivo (sin marcas):
+/// formas simples dibujadas por Khaos.
+fn icono_generico(p: &egui::Painter, rect: Rect, tipo: universal::Tipo) {
+    let acento = theme::accent();
+    let acento2 = theme::accent2();
+    p.rect_filled(rect, 10.0, theme::card());
+    p.rect_stroke(rect, 10.0, Stroke::new(1.0_f32, theme::borde()));
+    let c = rect.center();
+    let w = rect.width();
+    match tipo {
+        universal::Tipo::Raton => {
+            let cuerpo = Rect::from_center_size(c, Vec2::new(w * 0.42, w * 0.68));
+            p.rect_stroke(cuerpo, w * 0.21, Stroke::new(2.0_f32, acento));
+            p.line_segment(
+                [Pos2::new(c.x, cuerpo.min.y + 2.0), Pos2::new(c.x, c.y - w * 0.08)],
+                Stroke::new(2.0_f32, acento2),
+            );
+        }
+        universal::Tipo::Teclado => {
+            let cuerpo = Rect::from_center_size(c, Vec2::new(w * 0.78, w * 0.44));
+            p.rect_stroke(cuerpo, 5.0, Stroke::new(2.0_f32, acento));
+            for fila in 0..2 {
+                for col in 0..5 {
+                    let punto = Pos2::new(
+                        cuerpo.min.x + w * (0.14 + 0.13 * col as f32),
+                        cuerpo.min.y + w * (0.13 + 0.16 * fila as f32),
+                    );
+                    p.circle_filled(punto, 2.0, acento2);
+                }
+            }
+        }
+        universal::Tipo::Auriculares => {
+            let radio = w * 0.3;
+            let puntos: Vec<Pos2> = (0..=20)
+                .map(|i| {
+                    let angulo = std::f32::consts::PI * (1.0 - i as f32 / 20.0);
+                    Pos2::new(c.x + radio * angulo.cos(), c.y + w * 0.12 - radio * angulo.sin())
+                })
+                .collect();
+            p.add(egui::Shape::line(puntos, Stroke::new(2.5_f32, acento)));
+            for lado in [-1.0, 1.0] {
+                let copa = Rect::from_center_size(
+                    Pos2::new(c.x + lado * radio, c.y + w * 0.16),
+                    Vec2::new(w * 0.16, w * 0.3),
+                );
+                p.rect_filled(copa, 4.0, acento2);
+            }
+        }
+        universal::Tipo::Iluminacion => {
+            p.circle_stroke(c, w * 0.2, Stroke::new(2.5_f32, acento));
+            for i in 0..8 {
+                let angulo = i as f32 * std::f32::consts::PI / 4.0;
+                let desde = Pos2::new(c.x + w * 0.27 * angulo.cos(), c.y + w * 0.27 * angulo.sin());
+                let hasta = Pos2::new(c.x + w * 0.36 * angulo.cos(), c.y + w * 0.36 * angulo.sin());
+                p.line_segment([desde, hasta], Stroke::new(2.0_f32, acento2));
+            }
+        }
+        universal::Tipo::Otro => {
+            p.circle_stroke(c, w * 0.26, Stroke::new(2.0_f32, acento));
+            p.circle_filled(c, 3.5, acento2);
+        }
+    }
+}
+
+impl Panel {
+    fn dibujar(&mut self, ctx: &egui::Context) {
         self.collect(ctx);
         let mut visuals = egui::Visuals::dark();
         visuals.panel_fill = theme::bg();
-        visuals.override_text_color = Some(Color32::from_rgb(234, 241, 247));
+        visuals.override_text_color = Some(theme::texto());
         visuals.selection.bg_fill = Color32::from_rgb(32, 79, 81);
         ctx.set_visuals(visuals);
         let now = std::time::Instant::now();
-        if self.result.is_none() && now >= self.next_charge {
+        if !self.sin_trabajos && self.result.is_none() && now >= self.next_charge {
             self.next_charge = now + std::time::Duration::from_secs(30);
             let old = self.notice.take();
             self.run(ctx, || { let (h,m,p)=hardware::fast_charge(); ResultJob::Charge(h,m,p) });
             self.notice = old;
         }
         ctx.request_repaint_after(self.next_charge.saturating_duration_since(now).max(std::time::Duration::from_secs(1)));
+        // Densidad personalizable de la interfaz.
+        let densidad = f32::from(theme::current().densidad) / 100.0;
+        ctx.style_mut(|estilo| {
+            estilo.spacing.item_spacing = egui::vec2(8.0, 6.0) * densidad;
+            estilo.spacing.button_padding = egui::vec2(10.0, 6.0) * densidad;
+        });
         egui::SidePanel::left("sidebar")
-            .exact_width(180.0)
+            .exact_width(204.0)
             .resizable(false)
             .frame(egui::Frame::none().fill(theme::nav()).inner_margin(16.0))
             .show(ctx, |ui| {
-                ui.label(RichText::new("KHOS").size(30.0).strong().color(theme::accent()));
-                ui.label(
-                    RichText::new("CONTROL DE DISPOSITIVOS")
-                        .size(9.0)
-                        .color(theme::muted()),
-                );
-                ui.add_space(27.0);
-                for (page, label) in [
-                    (Page::Home, "Dispositivos"),
-                    (Page::Mouse, "Ratón"),
-                    (Page::Headset, "Auriculares"),
-                    (Page::Keyboard, "Teclado"),
-                    (Page::Macros, "Macros"),
-                    (Page::Updates, "Actualizaciones"),
-                    (Page::Ajustes, "Ajustes"),
+                // Icono propio de Khaos, tal cual es (khos.svg intacto).
+                ui.horizontal(|ui| {
+                    let (rect, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
+                    dibujar_icono_khaos(ui.painter(), rect);
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new("KHAOS").size(26.0).strong().color(theme::texto()));
+                        ui.label(
+                            RichText::new(idiomas::t("panel_universal"))
+                                .size(9.0)
+                                .color(theme::accent()),
+                        );
+                    });
+                });
+                ui.add_space(6.0);
+                // Línea de acento con el degradado propio de Khaos.
+                let (linea, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 3.0), Sense::hover());
+                for i in 0..24 {
+                    let t = i as f32 / 23.0;
+                    let x0 = linea.min.x + linea.width() * t;
+                    let x1 = linea.min.x + linea.width() * ((i + 1) as f32 / 24.0);
+                    ui.painter().rect_filled(
+                        Rect::from_min_max(Pos2::new(x0, linea.min.y), Pos2::new(x1, linea.max.y)),
+                        1.5,
+                        theme::mezcla(theme::accent(), theme::accent2(), t),
+                    );
+                }
+                ui.add_space(18.0);
+                for (page, icono, label) in [
+                    (Page::Home, "◆", idiomas::t("nav_dispositivos")),
+                    (Page::Mouse, "◎", idiomas::t("nav_raton")),
+                    (Page::Headset, "◉", idiomas::t("nav_auriculares")),
+                    (Page::Keyboard, "▦", idiomas::t("nav_teclado")),
+                    (Page::Iluminacion, "★", idiomas::t("nav_iluminacion")),
+                    (Page::Macros, "⌘", idiomas::t("nav_macros")),
+                    (Page::Deteccion, "▤", idiomas::t("nav_deteccion")),
+                    (Page::Updates, "↻", idiomas::t("nav_actualizaciones")),
+                    (Page::Ajustes, "⚙", idiomas::t("nav_ajustes")),
                 ] {
-                    if ui
-                        .add_sized(
-                            [144.0, 36.0],
-                            egui::Button::new(label).selected(self.page == page),
-                        )
-                        .clicked()
-                    {
+                    let seleccionado = self.page == page;
+                    let texto = RichText::new(format!("{icono}  {label}"))
+                        .size(15.0)
+                        .color(if seleccionado { theme::bg() } else { Color32::from_rgb(220, 230, 240) });
+                    let boton = egui::Button::new(texto)
+                        .fill(if seleccionado { theme::accent() } else { Color32::TRANSPARENT })
+                        .rounding(9.0);
+                    if ui.add_sized([172.0, 38.0], boton).clicked() {
                         self.page = page;
                         self.notice = None;
                     }
-                    ui.add_space(3.0);
+                    ui.add_space(4.0);
                 }
                 ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
                     ui.label(
-                        RichText::new("Local · Sin telemetría propia")
+                        RichText::new(idiomas::t("local_sin_cuentas"))
                             .size(10.0)
                             .color(theme::muted()),
+                    );
+                    ui.label(
+                        RichText::new(format!("{}: {}", idiomas::t("perfil_activo"), self.perfil_activo))
+                            .size(11.0)
+                            .color(theme::accent()),
                     );
                 });
             });
@@ -870,12 +1996,13 @@ impl eframe::App for Panel {
             .frame(egui::Frame::none().fill(theme::bg()).inner_margin(24.0))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("TITAN   /   CACHYOS").size(11.0).color(theme::muted()));
+                    ui.label(RichText::new("KHAOS   /   LINUX").size(11.0).color(theme::muted()));
+                    ui.label(RichText::new(format!("·  {}", self.perfil_activo)).size(11.0).color(theme::accent()));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
                             .add_enabled(
                                 self.result.is_none(),
-                                egui::Button::new("Actualizar estado"),
+                                egui::Button::new(idiomas::t("actualizar_estado")),
                             )
                             .clicked()
                         {
@@ -892,20 +2019,123 @@ impl eframe::App for Panel {
     }
 }
 
+impl eframe::App for Panel {
+    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        self.dibujar(ctx);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // Solo si el usuario activó «apagar al cerrar» en Iluminación.
+        if self.luz_config.apagar_al_cerrar {
+            iluminacion::apagar(&self.seleccion_luz());
+        }
+    }
+}
+
 fn main() -> eframe::Result<()> {
-    let arg = std::env::args().nth(1);
-    if arg.as_deref() == Some("--diagnostico") {
+    let args: Vec<String> = std::env::args().collect();
+    let arg = args.get(1).map(String::as_str);
+    if arg == Some("--diagnostico") {
         println!("{:?}", hardware::devices());
         println!("{:?}", hardware::packages());
         println!("{:?}", extras::read());
+        match iluminacion::detectar_openrgb() {
+            Ok(vistos) => println!("OpenRGB ve: {vistos:?}"),
+            Err(e) => println!("OpenRGB: {e}"),
+        }
+        match macros_dispositivos::listar_ratones() {
+            Ok(ratones) => println!("libratbag ve: {ratones:?}"),
+            Err(e) => println!("libratbag: {e}"),
+        }
+        let inventario = universal::detectar_todo();
+        for d in &inventario.dispositivos {
+            println!("Detectado: {} · {} · vía {}", d.nombre, d.tipo.label(), d.via);
+        }
+        for aviso in &inventario.avisos {
+            println!("Aviso: {aviso}");
+        }
+        for h in inventario.faltantes() {
+            println!("{}", h.aviso_falta());
+        }
+        let (catalogo, aviso) = base_datos::cargar();
+        println!(
+            "Base de datos: {} dispositivos ({})",
+            catalogo.entradas.len(),
+            catalogo.origen
+        );
+        if let Some(aviso) = aviso {
+            println!("Aviso: {aviso}");
+        }
         return Ok(());
     }
-    let smoke = arg.as_deref() == Some("--prueba-gui");
+    if arg == Some("--macro") {
+        // Lo llama el bind de Hyprland de una combinación del teclado.
+        let Some(nombre) = args.get(2) else {
+            eprintln!("Uso: khos-rust --macro <nombre>");
+            std::process::exit(2);
+        };
+        match macro_pad::load() {
+            Ok(macros) => match macros.into_iter().find(|m| &m.name == nombre) {
+                Some(m) => match macro_pad::run(m) {
+                    Ok(msg) => println!("{msg}"),
+                    Err(e) => {
+                        eprintln!("{e}");
+                        std::process::exit(1);
+                    }
+                },
+                None => {
+                    eprintln!("No hay una macro llamada «{nombre}».");
+                    std::process::exit(1);
+                }
+            },
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        return Ok(());
+    }
+    if arg == Some("--vistas") {
+        // Vistas offscreen del panel real (sin simular hardware) en PPM.
+        let dir = args.get(2).map(String::as_str).unwrap_or("vistas");
+        let dir = std::path::Path::new(dir);
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            eprintln!("No se pudo crear la carpeta de vistas: {e}");
+            std::process::exit(1);
+        }
+        let ctx = egui::Context::default();
+        let mut rasterizador = vistas::Rasterizador::default();
+        let mut panel = Panel::con_contexto(&ctx, false);
+        panel.sin_trabajos = true;
+        for (pagina, nombre) in [
+            (Page::Home, "1-dispositivos.ppm"),
+            (Page::Iluminacion, "2-iluminacion.ppm"),
+            (Page::Mouse, "3-raton-macros.ppm"),
+            (Page::Headset, "4-auriculares-bateria.ppm"),
+            (Page::Keyboard, "5-teclado-macros.ppm"),
+            (Page::Macros, "6-macros.ppm"),
+            (Page::Deteccion, "7-deteccion-catalogo.ppm"),
+            (Page::Updates, "8-actualizaciones.ppm"),
+            (Page::Ajustes, "9-ajustes.ppm"),
+        ] {
+            panel.page = pagina;
+            if let Err(e) = rasterizador.guardar_vista(&ctx, &dir.join(nombre), |ctx| {
+                panel.dibujar(ctx);
+            }) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+            println!("Vista guardada: {}", dir.join(nombre).display());
+        }
+        return Ok(());
+    }
+    let smoke = arg == Some("--prueba-gui");
     eframe::run_native(
-        "KHOS · Dispositivos de TITAN",
+        "KHAOS · Panel universal de dispositivos",
         eframe::NativeOptions {
             viewport: egui::ViewportBuilder::default()
-                .with_app_id("org.titan.KhosRust")
+                .with_app_id("org.khaos.Panel")
+                .with_icon(icono_ventana_khaos())
                 .with_inner_size([1060.0, 700.0])
                 .with_min_inner_size([550.0, 485.0]),
             ..Default::default()
@@ -922,8 +2152,10 @@ mod photo_tests {
         let ctx = egui::Context::default();
         for bytes in [photos::MOUSE, photos::HEADSET] {
             let rgba = image::load_from_memory(bytes).unwrap().to_rgba8();
-            assert_eq!(rgba.dimensions(), (544, 466));
-            assert!(rgba.pixels().any(|p| p[3] == 0));
+            // En el repositorio público son marcadores neutros (320x240);
+            // en la instalación de David, fotos oficiales. En ambos casos
+            // deben tener tamaño real y píxeles opacos.
+            assert!(rgba.width() >= 100 && rgba.height() >= 100);
             assert!(rgba.pixels().any(|p| p[3] == 255));
         }
         let m = photos::texture(&ctx, "test/mouse", photos::MOUSE).unwrap();

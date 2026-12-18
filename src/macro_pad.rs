@@ -62,7 +62,7 @@ impl Step {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Macro { pub name: String, pub actions: Vec<Step> }
 
 fn valid_name(s: &str) -> bool {
@@ -129,6 +129,10 @@ fn encode_step(s: &Step) -> Value {
     }
 }
 
+/// Decodifica macros desde JSON con la misma validación que el archivo
+/// guardado (para importar perfiles compartidos).
+pub fn decodificar(s: &str) -> Result<Vec<Macro>, String> { parse(s) }
+
 fn parse(s: &str) -> Result<Vec<Macro>, String> {
     if s.len() > 32768 { return Err("El archivo de macros es demasiado grande".into()); }
     let val: Value = serde_json::from_str(s).map_err(|_| "El archivo de macros no es un JSON válido".to_string())?;
@@ -154,6 +158,9 @@ pub fn load() -> Result<Vec<Macro>, String> {
     }
     parse(&fs::read_to_string(path).map_err(|e| e.to_string())?)
 }
+
+/// Codifica macros a JSON (para exportar perfiles compartidos).
+pub fn codificar(macros: &[Macro]) -> String { encode(macros) }
 
 fn encode(macros: &[Macro]) -> String {
     json!(macros.iter().map(|m| json!({

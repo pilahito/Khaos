@@ -1,66 +1,111 @@
-# KHOS Rust
-Panel nativo en Rust (eframe/egui) para controlar el hardware del PC en Linux: periféricos
-(ratón, auriculares, teclado), placa base, iluminación RGB y similares, en un solo programa.
+# Khaos 0.3.0 — Panel universal de dispositivos para Linux
 
-## Alcance
-| Área | Objetivo | Estado hoy |
-| --- | --- | --- |
-| Ratón Logitech G502 X Plus | DPI, batería, ajustes | Lectura de batería y DPI con Solaar |
-| Auriculares Logitech G733 | Batería, luces, aviso de batería baja | Con HeadsetControl y avisos de voz |
-| Teclado Newskill Serike V2 | Inventario y combinaciones Fn | Solo detección y ayuda; sin escribir en el teclado |
-| Placa base y RGB de la torre | Control de iluminación y ajustes avanzados | Detección del controlador RGB; el control usa un runtime de OpenRGB propio |
-| Macros | Macros propias y de la comunidad | Macros de escritorio ejecutadas desde el panel |
+Panel nativo en Rust (eframe/egui) para controlar periféricos gaming y
+luces RGB en Linux: ratones, teclados, auriculares y placas base, sea
+de la marca que sea. Sin cuentas, sin telemetría y sin depender del
+programa del fabricante (que en muchos casos, como G HUB, no tiene
+versión para Linux).
 
-Lo que no se haya verificado en hardware real se marca «Sin verificar» y nunca se simula.
-Khaos es un proyecto independiente: no gestiona temas ni dotfiles.
+Aspecto gaming premium con identidad propia de Khaos (grafito, azul
+acero y turquesa neón, con violeta de segundo acento). No replica
+marcas, logos ni diseños de ningún fabricante; los nombres de marca
+solo aparecen cuando son el nombre de un dispositivo detectado. El
+icono de Khaos es el del proyecto, sin cambios.
 
-Detalles técnicos del modelo actual (Logitech G733 y G502 X Plus):
-No usa Python, React, navegador, servidor web, ni conexiones de telemetría.
-Solo la búsqueda explícita de actualizaciones consulta repositorios de CachyOS.
+## Qué hace
 
-## Compilar
-Requiere Rust y las bibliotecas de ejecución de Wayland/X11 y OpenGL.
+- **Detección universal**: busca dispositivos con OpenRGB (luces),
+  libratbag/ratbagctl (ratones), HeadsetControl (auriculares), Solaar
+  y el inventario del kernel/USB en solo lectura. Cada dispositivo
+  aparece con lo que la herramienta que lo detecta declara de verdad.
+- **Base de datos de dispositivos** (`datos/dispositivos.json`, 30
+  modelos de las marcas principales): nombre, tipo, VID:PID cuando
+  consta públicamente, vías de control en Linux, capacidades (PPP,
+  frecuencia, macros, memoria integrada, RGB, batería) y límites.
+  Lo que no consta va marcado «Sin verificar» en el propio dato.
+  Buscable en la interfaz antes de comprar o conectar, y actualizable
+  sin recompilar dejando una copia en
+  `~/.config/khos-rust/dispositivos.json`.
+- **Memoria integrada (perfiles onboard)**: en ratones como el G502
+  HERO el perfil viaja dentro del ratón. Khaos lee los perfiles
+  onboard con libratbag y escribe macros en botones onboard solo con
+  doble confirmación. La vía HID++ 0x8100 queda «Sin verificar».
+- **Iluminación**: efectos (fijo, respiración, ola/arcoíris, reactivo,
+  apagado) por dispositivo o sincronizados, perfiles guardados y
+  apagado al cerrar si lo activas.
+- **Macros**: en botones del ratón (libratbag, doble confirmación),
+  por combinación de teclas para el teclado (con la línea `bind` de
+  Hyprland generada) y editor local seguro que nunca emite entrada
+  real a otras ventanas.
+- **Batería con voz**: aviso con el porcentaje real, umbrales,
+  volumen e histéresis; voz espeak-ng en el idioma elegido.
+- **Personalización**: paleta de acentos + color libre, modo
+  oscuro/claro, densidad de la interfaz y variantes de color del
+  icono (el original es el predeterminado e intacto).
+- **Idiomas**: español (es-ES), inglés y chino simplificado (zh-CN),
+  con selector en Ajustes aplicado al momento. Para el chino se carga
+  la fuente CJK abierta del sistema (Noto Sans CJK) si existe.
+- **Perfil global exportable** en JSON (iluminación + macros +
+  combinaciones), con validación al importar.
+
+## Requisitos e instalación
+
+Requiere Rust y las bibliotecas de Wayland/X11 y OpenGL:
+
 ```sh
 cargo build --locked
 cargo run --locked
 ```
 
-En CachyOS, la detección local usa Solaar y HeadsetControl ya instalados.
-El ajuste de sensibilidad confirma la relectura de PPP; las luces y el
-retorno de micrófono se aplican solo al solicitarlo. El G733 no permite
-leer el valor actual del retorno. El software no altera perfiles al arrancar.
-El comprobador de paquetes usa `checkupdates` para consultar, no para instalar.
-Macros y actualización de firmware quedan sin implementar en este hardware.
-La versión React anterior se conserva separada.
+Herramientas opcionales (Khaos funciona sin ellas y explica qué falta
+y el comando para instalarla en Arch/CachyOS, Debian/Ubuntu y Fedora;
+nunca instala nada por su cuenta):
+
+| Herramienta | Para qué | Arch/CachyOS |
+| --- | --- | --- |
+| OpenRGB | Luces RGB de cualquier dispositivo compatible | `sudo pacman -S openrgb` |
+| libratbag | Ratones gaming: perfiles onboard y macros en botones | `sudo pacman -S libratbag` |
+| HeadsetControl | Auriculares: batería, luces, retorno de micrófono | `sudo pacman -S headsetcontrol` |
+| Solaar | Batería y PPP de inalámbricos compatibles | `sudo pacman -S solaar` |
+| espeak-ng | Voz de batería con el porcentaje exacto | `sudo pacman -S espeak-ng` |
+
+Permisos: si una herramienta ve el dispositivo pero no puede leerlo,
+la sección Detección ofrece reglas udev para copiar o instalar con
+doble confirmación (el diálogo del sistema pide la contraseña; Khaos
+nunca la pide ni la guarda).
+
+## Qué funciona con qué
+
+- **Ratones**: detección y macros en botones vía libratbag si el
+  modelo está en su lista; luces vía OpenRGB si lo declara; batería y
+  PPP vía Solaar/kernel cuando se informa.
+- **Teclados**: inventario del kernel, macros por combinación de
+  teclas desde Khaos y luces vía OpenRGB si lo declara. La grabación
+  dentro del teclado depende del protocolo de cada modelo.
+- **Auriculares**: batería, luces y retorno vía HeadsetControl si el
+  modelo es compatible. Sin botones, no hay macros: acciones rápidas
+  desde el panel.
+- **Placas base / RGB**: efectos y zonas que OpenRGB declare para el
+  controlador. Sin tocar BIOS ni firmware.
+
+## Límites honestos
+
+Lo no probado en hardware real se marca «Sin verificar» o «Sin
+lectura»; Khaos nunca simula éxito ni inventa lecturas. Escribir en
+la memoria onboard o en botones pide doble confirmación. Los comandos
+externos se ejecutan con argumentos fijos, sin shell, con tiempo
+límite y salida limitada.
+
+## Créditos
+
+Herramientas abiertas ejecutadas como programas externos, datos
+públicos de sus listas de dispositivos, paleta Catppuccin (MIT) y
+fuentes: ver [CREDITOS.md](CREDITOS.md).
+
+## Desarrollo
 
 ```sh
 cargo test --locked
 cargo run --locked -- --diagnostico
-cargo run --locked -- --prueba-gui
+cargo run --locked -- --vistas vistas
 ```
-
-## Fotografías de los dispositivos
-La portada muestra PNG oficiales de Logitech, incrustados en el ejecutable.
-Se indica que el negro es un acabado de referencia porque no se detecta por USB.
-Consulta `assets/PROCEDENCIA.md` antes de redistribuir o publicar estas imágenes.
-
-## Panel unificado
-El inventario detecta por sysfs el Serike V2 y el controlador RGB ITE de la torre; no escribe paquetes HID ni actualiza firmware. Las macros de escritorio se guardan en la configuración privada de KHOS. Pueden abrir aplicaciones, reproducir o pausar multimedia y ajustar el volumen por pasos. Se ejecutan desde el panel, no se asignan a botones físicos de los periféricos y no generan pulsaciones de teclas. La consulta de actualizaciones no instala paquetes.
-
-### Aviso y vista del teclado
-En Auriculares, «Escuchar batería» consulta el G733 y reproduce un aviso en español a volumen moderado; «Batería baja» se usa hasta el 20 %. Se necesita PipeWire/pw-play y los archivos WAV del directorio assets. La página Teclado incorpora una foto oficial del Serike V2 y las combinaciones Fn de su manual. Los ejemplos de Macros solo rellenan el borrador: guardar no los ejecuta. Son macros de escritorio; no se asignan a botones físicos.
-
-### Estado real de carga
-Las tarjetas muestran el estado que proporciona el controlador, no una inferencia por cable o alfombrilla. G733 usa HeadsetControl y muestra la estimación solo si la recibe; el G502 X Plus obtiene el estado del kernel HID++ y recurre a Solaar. El indicador se actualiza cada 30 segundos sin emitir sonido. POWERPLAY se declara identificado solo si aparece con ese nombre y el proveedor Logitech en el inventario USB.
-
-## Control opcional de la torre
-La prueba y el color comprueban un único ITE 048d:5702 y ejecutan OpenRGB sin red ni acceso a los demás nodos de dispositivos, mediante rgb/control-torre. El binario de OpenRGB no se distribuye en el ZIP: se preparó en el NVMe a partir del paquete firmado de CachyOS. La prueba no cambia el color. Los controles de color no aparecen hasta que el controlador está confirmado. Se requiere acceso temporal solo a ese dispositivo y no se actualiza firmware.
-
-## Publicación
-Esta copia no incluye datos personales, números de serie ni las fotografías
-oficiales de los fabricantes (ver `assets/PROCEDENCIA.md`).
-`rgb/control-torre` necesita la variable `KHOS_NVME_UUID` y un runtime de
-OpenRGB propio en `rgb/runtime`, que no se incluye.
-Las rutas de `src/battery_voice.rs` y `src/rgb.rs` apuntan a
-`/mnt/velocidad/Apps/KHOS-Rust`: cámbialas por tu carpeta de instalación.
-Contribuciones y modelos nuevos son bienvenidos mediante issues y pull requests.
